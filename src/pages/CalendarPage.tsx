@@ -521,8 +521,9 @@ export function CalendarPage() {
                   ))}
                 </div>
                 <small>
-                  O ponto indica um compromisso ou prazo. Tempo livre calculado
-                  das 7h às 22h.
+                  O ponto indica um compromisso ou prazo.{" "}
+                  <span>Tempo livre das 7h às 22h.</span>
+                  <span>Toque no dia para ver a agenda.</span>
                 </small>
                 {weekDays.some((d) => d.spans.length) ? (
                   <div
@@ -576,7 +577,7 @@ export function CalendarPage() {
                             }}
                           >
                             <span>{time(event.start)}</span>
-                            {event.title}
+                            <strong>{event.title}</strong>
                           </button>
                         ))}
                       </div>

@@ -588,7 +588,7 @@
   grid-template-columns: 31px repeat(7, minmax(0, 1fr));
   overflow-y: auto;
   max-height: min(420px, 50dvh);
-  scrollbar-width: thin;
+  scrollbar-width: none;
   border-block: 1px solid var(--hairline);
 }
 .week-track,
@@ -612,6 +612,7 @@
   background-color: color-mix(in srgb, var(--blue) 8%, transparent);
 }
 .week-track button {
+  container: slot / inline-size;
   position: absolute;
   display: block;
   overflow: hidden;
@@ -642,20 +643,62 @@
 .week-track button:focus-visible {
   min-height: 44px;
 }
-@container week (max-width:460px) {
-  .week-days {
-    padding-left: 0;
-    gap: 1px;
+.week-track button strong {
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+.week-planner > small span:last-child {
+  display: none;
+}
+@container slot (max-width: 63px) {
+  .week-track button strong {
+    display: none;
   }
-  .week-days small,
+  .week-track button span {
+    text-align: center;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    letter-spacing: -0.04em;
+  }
+}
+@container slot (max-width: 25px) {
   .week-track button span {
     display: none;
+  }
+}
+@container week (max-width: 460px) {
+  .week-planner > small span:first-child,
+  .week-days small {
+    display: none;
+  }
+  .week-planner > small span:last-child {
+    display: inline;
+  }
+  .week-days,
+  .week-timeline {
+    gap: 2px;
+  }
+  .week-days {
+    padding-left: 25px;
+  }
+  .week-timeline {
+    grid-template-columns: 23px repeat(7, minmax(0, 1fr));
   }
   .week-days button {
     border-radius: 9px;
   }
+  .week-days button span {
+    font-size: 9px;
+  }
   .week-track button {
-    font-size: 10px;
+    padding: 0 1px;
   }
 }
 @media (max-width: 1000px) {
