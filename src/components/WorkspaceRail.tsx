@@ -3,7 +3,7 @@ import { FocusBeacon } from "./FocusBeacon";
 import { Compass, Pin, PinOff } from "lucide-react";
 import { destinations, useNavigation } from "../context/NavigationContext";
 import { navigate } from "../lib/router";
-import { emitUI } from "../lib/ui-events";
+
 export function WorkspaceRail({ pathname }: { pathname: string }) {
   pathname = canonicalDestination(pathname);
   const { pinned, togglePin, message } = useNavigation();
@@ -50,11 +50,6 @@ export function WorkspaceRail({ pathname }: { pathname: string }) {
             {isPinned ? <PinOff size={16} /> : <Pin size={16} />}
           </button>
         )}
-        <button className="workspace-explore" onClick={() => emitUI("command")}>
-          <Compass size={16} />
-          <span>Explorar</span>
-          <kbd>⌘ K</kbd>
-        </button>
       </div>
       <span className="workspace-rail__feedback" role="status">
         {message}

@@ -1,3 +1,4 @@
+import { GoalMap } from "../components/GoalMap";
 import { OrbitStationArt } from "../components/OrbitStationArt";
 import { entityPath } from "../lib/navigation-state";
 import { StellarSpark } from "../components/CosmicEnvironment";
@@ -92,8 +93,20 @@ export function SectionPage({
 }: SectionPageProps) {
   const { workspace, loading, error, refresh } = useNexus();
   const [openPanel, setOpenPanel] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
   const [search, setSearch] = useState("");
-  const atlas = title === "Biblioteca" ? "archive" : title === "Histórico" ? "history" : title === "Segundo Cérebro" ? "knowledge" : title === "Metas" ? "horizon" : title === "Bem-estar" ? "wellbeing" : "general";
+  const atlas =
+    title === "Biblioteca"
+      ? "archive"
+      : title === "Histórico"
+        ? "history"
+        : title === "Segundo Cérebro"
+          ? "knowledge"
+          : title === "Metas"
+            ? "horizon"
+            : title === "Bem-estar"
+              ? "wellbeing"
+              : "general";
   const context = useMemo(
     () => buildContext(title, workspace),
     [title, workspace],
@@ -104,9 +117,15 @@ export function SectionPage({
   if (error) return <WorkspaceFeedback error={error} retry={refresh} />;
 
   return (
-    <div className="page-stack contextual-section-page" data-context-atlas={atlas}>
-      <section className={`orbital-heading page-hero--${tone} orbit-station-heading`} data-station={atlas}>
-        <OrbitStationArt station={atlas==="general"?"planning":atlas}/>
+    <div
+      className="page-stack contextual-section-page"
+      data-context-atlas={atlas}
+    >
+      <section
+        className={`orbital-heading page-hero--${tone} orbit-station-heading`}
+        data-station={atlas}
+      >
+        <OrbitStationArt station={atlas === "general" ? "planning" : atlas} />
         <div>
           <span className="eyebrow">{eyebrow}</span>
           <h1>
@@ -123,127 +142,207 @@ export function SectionPage({
         )}
       </section>
 
-      {(atlas === "knowledge" || atlas === "archive") && <KnowledgeStudio referencesOnly={atlas === "archive"} />}
-      <div className="context-atlas">
-      <aside className="context-atlas__signal" aria-label="Contexto e indicadores">
-      {context && (
-        <SurfaceCard tone={tone} className="context-signal-card">
-          <div className="context-signal">
-            <span className={`context-signal__icon tone-${tone}`}>
-              <Icon size={19} />
-            </span>
-            <div>
-              <span className="eyebrow">O que merece atenção</span>
-              <h2>{context.headline}</h2>
-            </div>
-          </div>
-        </SurfaceCard>
+      {(atlas === "knowledge" || atlas === "archive") && (
+        <KnowledgeStudio referencesOnly={atlas === "archive"} />
       )}
-
-      {displayMetrics.length > 0 && (
-        <section className="metrics-grid contextual-metrics">
-          {displayMetrics.map((item) => (
-            <SurfaceCard tone={tone} className="metric-card" key={item.label}>
-              <div className="metric-icon">
-                <Icon size={18} />
-              </div>
-              <div>
-                <span>{item.label}</span>
-                <strong>{item.value}</strong>
-                <small>{item.detail}</small>
+      {atlas === "horizon" && <GoalMap projects={orderedGoals(workspace)} />}
+      {["archive", "knowledge", "horizon"].includes(atlas) && (
+        <button
+          className="secondary-button"
+          aria-expanded={details}
+          aria-controls="section-data"
+          onClick={() => setDetails(!details)}
+        >
+          {details ? "Recolher" : "Ver"} indicadores e registros
+        </button>
+      )}
+      <div
+        id="section-data"
+        className="context-atlas"
+        data-folded={
+          ["archive", "knowledge", "horizon"].includes(atlas) && !details
+        }
+      >
+        <aside
+          className="context-atlas__signal"
+          aria-label="Contexto e indicadores"
+        >
+          {context && (
+            <SurfaceCard tone={tone} className="context-signal-card">
+              <div className="context-signal">
+                <span className={`context-signal__icon tone-${tone}`}>
+                  <Icon size={19} />
+                </span>
+                <div>
+                  <span className="eyebrow">O que merece atenção</span>
+                  <h2>{context.headline}</h2>
+                </div>
               </div>
             </SurfaceCard>
-          ))}
-        </section>
-      )}
+          )}
 
-      </aside>
-      <div className="context-atlas__records">
-      {context && <div className="context-atlas__toolbar"><div><span className="eyebrow">Registros carregados</span><h2>{atlas === "archive" ? "Acervo de referências" : atlas === "history" ? "Registro de acontecimentos" : atlas === "knowledge" ? "Índice de conhecimento" : atlas === "horizon" ? "Direções em curso" : "Registros do cotidiano"}</h2></div><label><span>Filtrar registros</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Título, detalhe ou categoria"/></label></div>}
-      {context ? (
-        <section className="context-live-grid">
-          {context.groups.map((group) => {
-            const normalize = (v:string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-            const terms = normalize(search.trim()).split(/\s+/).filter(Boolean);
-            const visibleItems = group.items.filter(item=>terms.every(term=>normalize([group.title,item.label,item.detail,item.meta??""].join(" ")).includes(term)));
-            return <SurfaceCard
-              tone={tone}
-              key={group.title}
-              eyebrow={group.eyebrow}
-              title={group.title}
-              className="context-atlas__record-group"
-            >
-              <div className="context-live-list">
-                {visibleItems.map((item) => (
-                  <ContextItem key={item.id} item={item}>
-                    <div>
-                      <strong>{item.label}</strong>
-                      <span>{item.detail}</span>
-                    </div>
-                    {item.meta && <small>{item.meta}</small>}
-                    {item.action && <ArrowRight size={14} />}
-                  </ContextItem>
-                ))}
-                {!visibleItems.length && (
-                  <div className="empty-compact">{search.trim() ? "Nenhum registro corresponde ao filtro nesta seção." : group.empty}</div>
-                )}
-              </div>
-            </SurfaceCard>;
-          })}
-        </section>
-      ) : (
-        <section className="project-grid">
-          {panels.map((panel) => {
-            const expanded = openPanel === panel.title;
-            return (
-              <SurfaceCard
-                tone={tone}
-                key={panel.title}
-                title={panel.title}
-                action={
-                  <button
-                    className="text-button"
-                    onClick={() => setOpenPanel(expanded ? null : panel.title)}
-                  >
-                    {expanded ? "Fechar" : "Consultar"}{" "}
-                    <ArrowUpRight size={13} />
-                  </button>
-                }
-              >
-                <p className="panel-copy">{panel.body}</p>
-                {expanded && (
-                  <div className="context-panel-expanded">
-                    <Sparkles size={15} />
-                    <span>
-                      Use esta área quando esse contexto realmente aparecer na
-                      sua rotina. Ela não precisa ser alimentada por obrigação.
-                    </span>
+          {displayMetrics.length > 0 && (
+            <section className="metrics-grid contextual-metrics">
+              {displayMetrics.map((item) => (
+                <SurfaceCard
+                  tone={tone}
+                  className="metric-card"
+                  key={item.label}
+                >
+                  <div className="metric-icon">
+                    <Icon size={18} />
                   </div>
-                )}
-              </SurfaceCard>
-            );
-          })}
-        </section>
-      )}
-      </div>
+                  <div>
+                    <span>{item.label}</span>
+                    <strong>{item.value}</strong>
+                    <small>{item.detail}</small>
+                  </div>
+                </SurfaceCard>
+              ))}
+            </section>
+          )}
+        </aside>
+        <div className="context-atlas__records">
+          {context && (
+            <div className="context-atlas__toolbar">
+              <div>
+                <span className="eyebrow">Registros carregados</span>
+                <h2>
+                  {atlas === "archive"
+                    ? "Acervo de referências"
+                    : atlas === "history"
+                      ? "Registro de acontecimentos"
+                      : atlas === "knowledge"
+                        ? "Índice de conhecimento"
+                        : atlas === "horizon"
+                          ? "Direções em curso"
+                          : "Registros do cotidiano"}
+                </h2>
+              </div>
+              <label>
+                <span>Filtrar registros</span>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Título, detalhe ou categoria"
+                />
+              </label>
+            </div>
+          )}
+          {context ? (
+            <section className="context-live-grid">
+              {context.groups.map((group) => {
+                const normalize = (v: string) =>
+                  v
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLowerCase();
+                const terms = normalize(search.trim())
+                  .split(/\s+/)
+                  .filter(Boolean);
+                const visibleItems = group.items.filter((item) =>
+                  terms.every((term) =>
+                    normalize(
+                      [
+                        group.title,
+                        item.label,
+                        item.detail,
+                        item.meta ?? "",
+                      ].join(" "),
+                    ).includes(term),
+                  ),
+                );
+                return (
+                  <SurfaceCard
+                    tone={tone}
+                    key={group.title}
+                    eyebrow={group.eyebrow}
+                    title={group.title}
+                    className="context-atlas__record-group"
+                  >
+                    <div className="context-live-list">
+                      {visibleItems.map((item) => (
+                        <ContextItem key={item.id} item={item}>
+                          <div>
+                            <strong>{item.label}</strong>
+                            <span>{item.detail}</span>
+                          </div>
+                          {item.meta && <small>{item.meta}</small>}
+                          {item.action && <ArrowRight size={14} />}
+                        </ContextItem>
+                      ))}
+                      {!visibleItems.length && (
+                        <div className="empty-compact">
+                          {search.trim()
+                            ? "Nenhum registro corresponde ao filtro nesta seção."
+                            : group.empty}
+                        </div>
+                      )}
+                    </div>
+                  </SurfaceCard>
+                );
+              })}
+            </section>
+          ) : (
+            <section className="project-grid">
+              {panels.map((panel) => {
+                const expanded = openPanel === panel.title;
+                return (
+                  <SurfaceCard
+                    tone={tone}
+                    key={panel.title}
+                    title={panel.title}
+                    action={
+                      <button
+                        className="text-button"
+                        onClick={() =>
+                          setOpenPanel(expanded ? null : panel.title)
+                        }
+                      >
+                        {expanded ? "Fechar" : "Consultar"}{" "}
+                        <ArrowUpRight size={13} />
+                      </button>
+                    }
+                  >
+                    <p className="panel-copy">{panel.body}</p>
+                    {expanded && (
+                      <div className="context-panel-expanded">
+                        <Sparkles size={15} />
+                        <span>
+                          Use esta área quando esse contexto realmente aparecer
+                          na sua rotina. Ela não precisa ser alimentada por
+                          obrigação.
+                        </span>
+                      </div>
+                    )}
+                  </SurfaceCard>
+                );
+              })}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function buildContext(
-  title: string,
-  workspace: ReturnType<typeof useNexus>["workspace"],
-): ContextModel | null {
-  const now = new Date();
-  const upcoming = upcomingOccurrences(workspace.calendarCommitments, now, 30);
-  const activeProjects = workspace.projects
+function orderedGoals(workspace: ReturnType<typeof useNexus>["workspace"]) {
+  return workspace.projects
     .filter((p) => p.status === "Ativo")
     .sort(
       (a, b) =>
         priorityValue[b.priority] - priorityValue[a.priority] ||
         a.progress - b.progress,
     );
+}
+function buildContext(
+  title: string,
+  workspace: ReturnType<typeof useNexus>["workspace"],
+): ContextModel | null {
+  const now = new Date();
+  const upcoming = upcomingOccurrences(workspace.calendarCommitments, now, 30);
+  const activeProjects = orderedGoals(workspace);
   const activeMissions = workspace.missions.filter((m) =>
     ["A fazer", "Em andamento"].includes(m.status),
   );
@@ -280,9 +379,9 @@ function buildContext(
           ? `Seu projeto mais prioritário agora é ${activeProjects[0].name}`
           : "Nenhuma meta precisa ser criada só para preencher espaço",
       detail:
-        "Metas ganham valor quando viram projetos com direção e missões que cabem na semana. Esta tela mostra onde a direção está clara e onde ainda falta decisão.",
+        "Selecione um projeto ativo para ver o próximo passo e criar uma missão vinculada.",
       primaryLabel: "Novo projeto",
-      primaryAction: () => navigate("/projetos"),
+      primaryAction: () => navigate("/projetos?new=1"),
       metrics: [
         {
           label: "Projetos ativos",
@@ -309,7 +408,7 @@ function buildContext(
         {
           eyebrow: "Direção",
           title: "Projetos que puxam sua atenção",
-          items: activeProjects.slice(0, 5).map((p) => ({
+          items: activeProjects.map((p) => ({
             id: p.id,
             label: p.name,
             detail: p.next_action || "Próxima ação ainda não definida",
@@ -367,7 +466,7 @@ function buildContext(
       detail:
         "Bem-estar aqui é contexto para decidir carga, treino e descanso. O Orbit não transforma saúde em cobrança nem cria compensações quando um dia sai do plano.",
       primaryLabel: "Check-in de hoje",
-      primaryAction: () => navigate("/hoje"),
+      primaryAction: () => navigate("/hoje?view=checkin"),
       metrics: [
         {
           label: "Energia",

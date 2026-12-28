@@ -368,3 +368,26 @@
 .orbit-cashflow-detail span{display:grid;gap:3px;color:var(--muted);}
 .orbit-cashflow-detail b{color:var(--text);overflow-wrap:anywhere;}
 @container(max-width:330px){.orbit-cashflow-overview{grid-template-columns:1fr;}.orbit-cashflow-ring{width:145px;}.orbit-cashflow-days{grid-template-columns:repeat(7,minmax(0,1fr));}}
+
+.finance-page .finance-vault[data-panel] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.finance-vault[data-panel] .finance-vault__side {
+  position: static;
+  max-height: none;
+  grid-template-columns: 1fr;
+}
+.finance-vault[data-panel="2"] .finance-compose {
+  width: min(100%, 700px);
+  margin-inline: auto;
+}
+.finance-vault[data-panel="0"] .finance-log,
+.finance-vault[data-panel="1"] .finance-report,
+.finance-vault:not([data-panel="0"], [data-panel="1"]) .finance-vault__main,
+.finance-vault:is([data-panel="0"], [data-panel="1"]) .finance-vault__side,
+.finance-vault:not([data-panel="2"]) .finance-compose,
+.finance-vault:not([data-panel="4"])
+  :is(.finance-metrics, .finance-layout, .finance-ledger-summary),
+.finance-vault:not([data-panel="3"]) .finance-projection {
+  display: none;
+}

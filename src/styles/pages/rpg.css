@@ -432,3 +432,14 @@
   .orbit-evolution-empty strong { font-size:15px; }
   .orbit-evolution-empty p { font-size:12px; }
 }
+
+.rpg-page .rpg-detail-workspace:empty {
+  display: none;
+}
+.rpg-page .rpg-detail-workspace.has-inspector:has(> .rpg-inspector:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rpg-page .rpg-detail-workspace .rpg-inspector:only-child {
+  grid-column: 1;
+  position: static;
+}

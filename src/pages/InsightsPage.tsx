@@ -1,3 +1,4 @@
+import { SectionSwitch } from "../components/SectionSwitch";
 import { OrbitStationArt } from "../components/OrbitStationArt";
 import { OrbitInsightTrace } from "../components/OrbitInsightTrace";
 import { StellarSpark } from "../components/CosmicEnvironment";
@@ -31,6 +32,8 @@ const key = (date: Date) => localDate(date);
 type Range = 7 | 30;
 
 export function InsightsPage() {
+  const [panel, setPanel] = useState(0);
+
   const { workspace, loading, error, refresh } = useNexus();
   const [range, setRange] = useState<Range>(7);
   const [selectedDate, setSelectedDate] = useState(() => localDate());
@@ -177,8 +180,11 @@ export function InsightsPage() {
 
   return (
     <div className="page-stack insights-page insights-page--consultable">
-      <section className="orbital-heading page-hero--cyan orbit-station-heading" data-station="insights">
-        <OrbitStationArt station="insights"/>
+      <section
+        className="orbital-heading page-hero--cyan orbit-station-heading"
+        data-station="insights"
+      >
+        <OrbitStationArt station="insights" />
         <div>
           <span className="eyebrow">Seus dados</span>
           <h1>
@@ -190,235 +196,259 @@ export function InsightsPage() {
             que aconteceu de verdade, em vez de interpretar gráficos no vazio.
           </p>
         </div>
-        <div className="view-switcher">
-          <button
-            className={range === 7 ? "active" : ""}
-            aria-pressed={range === 7}
-            onClick={() => setRange(7)}
-          >
-            7 dias
-          </button>
-          <button
-            className={range === 30 ? "active" : ""}
-            aria-pressed={range === 30}
-            onClick={() => setRange(30)}
-          >
-            30 dias
-          </button>
-        </div>
-      </section>
-
-      <ObservationStudio />
-      <div className="analysis-station">
-      <div className="analysis-station__charts">
-      <div className="analysis-station__heading"><span className="eyebrow">Séries / período</span><h2>Trajetórias</h2></div>
-      <OrbitInsightTrace days={heatmap} selected={selectedDate} onSelect={setSelectedDate}/>
-
-      <section className="insights-explorer">
-        <SurfaceCard
-          tone="cyan"
-          eyebrow="Atividade"
-          title="Escolha um dia para consultar"
-          action={
-            <span className="page-hero__badge">
-              <CalendarRange size={14} />
-              <span>{activeDays} ativos</span>
-            </span>
-          }
-        >
-          <div className="activity-heatmap activity-heatmap--interactive">
-            {heatmap.map((day) => (
-              <button
-                className={`heatmap-day ${selectedDate === day.date ? "selected" : ""}`}
-                key={day.date}
-                aria-label={`${day.label}: ${day.xp} XP · ${day.focus} min`}
-                aria-pressed={selectedDate === day.date}
-                onClick={() => setSelectedDate(day.date)}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`heatmap-cell heatmap-cell--${day.intensity}`}
-                />
-                <small>
-                  {range === 7 ? day.label : civilDate(day.date).getUTCDate()}
-                </small>
-              </button>
-            ))}
-          </div>
-          <div className="heatmap-summary">
-            <span>
-              <strong>{averageXp}</strong> XP/dia ativo
-            </span>
-            <span>
-              <strong>{readiness.score}</strong> disposição hoje
-            </span>
-            <span>
-              <strong>{workspace.profile?.streak_current ?? 0}</strong> dias de
-              sequência
-            </span>
-          </div>
-        </SurfaceCard>
-
-        <aside className="insight-day-inspector">
-          <SurfaceCard
-            tone="blue"
-            eyebrow="Dia consultado"
-            title={selectedLabel}
-          >
-            <div className="insight-day-metrics">
-              <span>
-                <strong>{selectedXp}</strong> XP
-              </span>
-              <span>
-                <strong>{selectedFocusMinutes}m</strong> foco
-              </span>
-              <span>
-                <strong>{selectedCheckin?.energy ?? "—"}</strong> energia
-              </span>
-            </div>
-            <p className="panel-copy">{dayReading}</p>
+        {panel !== 2 && (
+          <div className="view-switcher">
             <button
-              className="text-button"
-              onClick={() => navigate(`/calendario?date=${selectedDate}`)}
+              className={range === 7 ? "active" : ""}
+              aria-pressed={range === 7}
+              onClick={() => setRange(7)}
             >
-              Ver esse dia no calendário <ArrowRight size={13} />
+              7 dias
             </button>
-          </SurfaceCard>
-          <SurfaceCard
-            eyebrow="O que foi registrado"
-            title={`${selectedActivity.length + selectedFocus.length} eventos`}
-          >
-            <div className="insight-day-list">
-              {selectedActivity.slice(0, 8).map((e) => (
-                <div key={e.id}>
-                  <span className="insight-dot" />
-                  <div>
-                    <strong>{e.label || e.event_type}</strong>
-                    <small>
-                      {e.xp_delta
-                        ? `${e.xp_delta > 0 ? "+" : ""}${e.xp_delta} XP`
-                        : e.event_type}
-                    </small>
-                  </div>
-                </div>
-              ))}
-              {selectedFocus.map((s) => (
-                <div key={s.id}>
-                  <span className="insight-dot insight-dot--focus" />
-                  <div>
-                    <strong>{s.label || "Sessão de foco"}</strong>
-                    <small>
-                      {s.actual_minutes ?? 0} min · {s.distraction_count}{" "}
-                      distrações
-                    </small>
-                  </div>
-                </div>
-              ))}
-              {!selectedActivity.length && !selectedFocus.length && (
-                <div className="empty-compact">
-                  Nenhum evento registrado neste dia.
-                </div>
-              )}
-            </div>
-          </SurfaceCard>
-        </aside>
+            <button
+              className={range === 30 ? "active" : ""}
+              aria-pressed={range === 30}
+              onClick={() => setRange(30)}
+            >
+              30 dias
+            </button>
+          </div>
+        )}
       </section>
-
+      <SectionSwitch
+        label="Leitura dos registros"
+        items={["Trajetória", "Indicadores", "Comparar"]}
+        value={panel}
+        onChange={setPanel}
+      />
+      <div hidden={panel !== 2}>
+        <ObservationStudio />
       </div>
-      <aside className="analysis-station__metrics" aria-label="Síntese do período">
-        <div className="analysis-station__heading"><span className="eyebrow">Leitura / indicadores</span><h2>{range} dias</h2></div>
-      <section className="metrics-grid">
-        <SurfaceCard tone="violet" className="metric-card">
-          <div className="metric-icon">
-            <Zap size={18} />
+      <div className="analysis-station" data-panel={panel}>
+        <div className="analysis-station__charts">
+          <div className="analysis-station__heading">
+            <span className="eyebrow">Séries / período</span>
+            <h2>Trajetórias</h2>
           </div>
-          <div>
-            <span>XP registrado</span>
-            <strong>{totalXp}</strong>
-            <small>{range} dias</small>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard tone="blue" className="metric-card">
-          <div className="metric-icon">
-            <Clock3 size={18} />
-          </div>
-          <div>
-            <span>Tempo em foco</span>
-            <strong>{totalFocus}m</strong>
-            <small>sessões concluídas</small>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard tone="green" className="metric-card">
-          <div className="metric-icon">
-            <Flame size={18} />
-          </div>
-          <div>
-            <span>Dias com atividade</span>
-            <strong>{consistency}%</strong>
-            <small>
-              {activeDays}/{range} dias
-            </small>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard tone="cyan" className="metric-card">
-          <div className="metric-icon">
-            <Brain size={18} />
-          </div>
-          <div>
-            <span>Energia média</span>
-            <strong>{averageEnergy}</strong>
-            <small>check-ins</small>
-          </div>
-        </SurfaceCard>
-      </section>
+          <OrbitInsightTrace
+            days={heatmap}
+            selected={selectedDate}
+            onSelect={setSelectedDate}
+          />
 
-      </aside>
-      </div>
-      <section className="split-grid">
-        <SurfaceCard
-          tone="green"
-          eyebrow="Energia"
-          title="Check-ins registrados"
+          <section className="insights-explorer">
+            <SurfaceCard
+              tone="cyan"
+              eyebrow="Atividade"
+              title="Escolha um dia para consultar"
+              action={
+                <span className="page-hero__badge">
+                  <CalendarRange size={14} />
+                  <span>{activeDays} ativos</span>
+                </span>
+              }
+            >
+              <div className="activity-heatmap activity-heatmap--interactive">
+                {heatmap.map((day) => (
+                  <button
+                    className={`heatmap-day ${selectedDate === day.date ? "selected" : ""}`}
+                    key={day.date}
+                    aria-label={`${day.label}: ${day.xp} XP · ${day.focus} min`}
+                    aria-pressed={selectedDate === day.date}
+                    onClick={() => setSelectedDate(day.date)}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`heatmap-cell heatmap-cell--${day.intensity}`}
+                    />
+                    <small>
+                      {range === 7
+                        ? day.label
+                        : civilDate(day.date).getUTCDate()}
+                    </small>
+                  </button>
+                ))}
+              </div>
+              <div className="heatmap-summary">
+                <span>
+                  <strong>{averageXp}</strong> XP/dia ativo
+                </span>
+                <span>
+                  <strong>{readiness.score}</strong> disposição hoje
+                </span>
+                <span>
+                  <strong>{workspace.profile?.streak_current ?? 0}</strong> dias
+                  de sequência
+                </span>
+              </div>
+            </SurfaceCard>
+
+            <aside className="insight-day-inspector">
+              <SurfaceCard
+                tone="blue"
+                eyebrow="Dia consultado"
+                title={selectedLabel}
+              >
+                <div className="insight-day-metrics">
+                  <span>
+                    <strong>{selectedXp}</strong> XP
+                  </span>
+                  <span>
+                    <strong>{selectedFocusMinutes}m</strong> foco
+                  </span>
+                  <span>
+                    <strong>{selectedCheckin?.energy ?? "—"}</strong> energia
+                  </span>
+                </div>
+                <p className="panel-copy">{dayReading}</p>
+                <button
+                  className="text-button"
+                  onClick={() => navigate(`/calendario?date=${selectedDate}`)}
+                >
+                  Ver esse dia no calendário <ArrowRight size={13} />
+                </button>
+              </SurfaceCard>
+              <SurfaceCard
+                eyebrow="O que foi registrado"
+                title={`${selectedActivity.length + selectedFocus.length} eventos`}
+              >
+                <div className="insight-day-list">
+                  {selectedActivity.slice(0, 8).map((e) => (
+                    <div key={e.id}>
+                      <span className="insight-dot" />
+                      <div>
+                        <strong>{e.label || e.event_type}</strong>
+                        <small>
+                          {e.xp_delta
+                            ? `${e.xp_delta > 0 ? "+" : ""}${e.xp_delta} XP`
+                            : e.event_type}
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+                  {selectedFocus.map((s) => (
+                    <div key={s.id}>
+                      <span className="insight-dot insight-dot--focus" />
+                      <div>
+                        <strong>{s.label || "Sessão de foco"}</strong>
+                        <small>
+                          {s.actual_minutes ?? 0} min · {s.distraction_count}{" "}
+                          distrações
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+                  {!selectedActivity.length && !selectedFocus.length && (
+                    <div className="empty-compact">
+                      Nenhum evento registrado neste dia.
+                    </div>
+                  )}
+                </div>
+              </SurfaceCard>
+            </aside>
+          </section>
+        </div>
+        <aside
+          className="analysis-station__metrics"
+          aria-label="Síntese do período"
         >
-          {energy.length ? (
-            <MetricBars items={energy} max={10} />
-          ) : (
-            <div className="empty-compact">
-              Faça check-ins em Hoje para formar este gráfico.
-            </div>
-          )}
-        </SurfaceCard>
-        <SurfaceCard eyebrow="Leitura" title="O que os dados sugerem">
-          <div className="insight-list">
-            <div>
-              <strong>Energia e XP</strong>
-              <span>
-                {energyXp == null
-                  ? "Ainda não há variação suficiente em pelo menos três check-ins para estimar uma relação."
-                  : `${energyXp > 0.35 ? "Nos dias com mais energia, o XP também tende a subir" : energyXp < -0.35 ? "Mais energia ainda não está aparecendo como mais XP" : "Ainda não há uma relação clara"} (r = ${energyXp.toFixed(2)}). Essa relação não prova uma causa.`}
-              </span>
-            </div>
-            <div>
-              <strong>Frequência de uso</strong>
-              <span>
-                {consistency >= 70
-                  ? "Há registros suficientes para começar a enxergar padrões."
-                  : consistency >= 40
-                    ? "Já existem alguns sinais, mas ainda há lacunas no período."
-                    : "Ainda há poucos registros para tirar conclusões úteis."}
-              </span>
-            </div>
-            <div>
-              <strong>Tempo em foco</strong>
-              <span>
-                {totalFocus > range * 90
-                  ? "O volume está alto; compare com sua energia antes de aumentar ainda mais."
-                  : "O volume pode ser ajustado de acordo com energia e compromissos."}
-              </span>
-            </div>
+          <div className="analysis-station__heading">
+            <span className="eyebrow">Leitura / indicadores</span>
+            <h2>{range} dias</h2>
           </div>
-        </SurfaceCard>
-      </section>
+          <section className="metrics-grid">
+            <SurfaceCard tone="violet" className="metric-card">
+              <div className="metric-icon">
+                <Zap size={18} />
+              </div>
+              <div>
+                <span>XP registrado</span>
+                <strong>{totalXp}</strong>
+                <small>{range} dias</small>
+              </div>
+            </SurfaceCard>
+            <SurfaceCard tone="blue" className="metric-card">
+              <div className="metric-icon">
+                <Clock3 size={18} />
+              </div>
+              <div>
+                <span>Tempo em foco</span>
+                <strong>{totalFocus}m</strong>
+                <small>sessões concluídas</small>
+              </div>
+            </SurfaceCard>
+            <SurfaceCard tone="green" className="metric-card">
+              <div className="metric-icon">
+                <Flame size={18} />
+              </div>
+              <div>
+                <span>Dias com atividade</span>
+                <strong>{consistency}%</strong>
+                <small>
+                  {activeDays}/{range} dias
+                </small>
+              </div>
+            </SurfaceCard>
+            <SurfaceCard tone="cyan" className="metric-card">
+              <div className="metric-icon">
+                <Brain size={18} />
+              </div>
+              <div>
+                <span>Energia média</span>
+                <strong>{averageEnergy}</strong>
+                <small>check-ins</small>
+              </div>
+            </SurfaceCard>
+          </section>
+        </aside>
+      </div>
+      {panel === 1 && (
+        <section className="split-grid">
+          <SurfaceCard
+            tone="green"
+            eyebrow="Energia"
+            title="Check-ins registrados"
+          >
+            {energy.length ? (
+              <MetricBars items={energy} max={10} />
+            ) : (
+              <div className="empty-compact">
+                Faça check-ins em Hoje para formar este gráfico.
+              </div>
+            )}
+          </SurfaceCard>
+          <SurfaceCard eyebrow="Leitura" title="O que os dados sugerem">
+            <div className="insight-list">
+              <div>
+                <strong>Energia e XP</strong>
+                <span>
+                  {energyXp == null
+                    ? "Ainda não há variação suficiente em pelo menos três check-ins para estimar uma relação."
+                    : `${energyXp > 0.35 ? "Nos dias com mais energia, o XP também tende a subir" : energyXp < -0.35 ? "Mais energia ainda não está aparecendo como mais XP" : "Ainda não há uma relação clara"} (r = ${energyXp.toFixed(2)}). Essa relação não prova uma causa.`}
+                </span>
+              </div>
+              <div>
+                <strong>Frequência de uso</strong>
+                <span>
+                  {consistency >= 70
+                    ? "Há registros suficientes para começar a enxergar padrões."
+                    : consistency >= 40
+                      ? "Já existem alguns sinais, mas ainda há lacunas no período."
+                      : "Ainda há poucos registros para tirar conclusões úteis."}
+                </span>
+              </div>
+              <div>
+                <strong>Tempo em foco</strong>
+                <span>
+                  {totalFocus > range * 90
+                    ? "O volume está alto; compare com sua energia antes de aumentar ainda mais."
+                    : "O volume pode ser ajustado de acordo com energia e compromissos."}
+                </span>
+              </div>
+            </div>
+          </SurfaceCard>
+        </section>
+      )}
     </div>
   );
 }

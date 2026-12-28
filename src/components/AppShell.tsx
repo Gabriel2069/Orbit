@@ -4,7 +4,7 @@ const NexDesktop = lazy(() =>
 import { useNex } from "../context/NexContext";
 import { useNexus } from "../context/NexusContext";
 import { NexMacBridge } from "./NexMacBridge";
-import { NexModuleBridge } from "./NexModuleBridge";
+
 import { useOverlay } from "../lib/use-overlay";
 const NexOverlay = lazy(() =>
   import("./NexConsole").then((m) => ({ default: m.NexOverlay })),
@@ -30,9 +30,9 @@ type IOSNavigator = Navigator & { standalone?: boolean };
 export function AppShell({ pathname, children }: AppShellProps) {
   const nexOverlay = useOverlay("nex");
   const nex = useNex();
-  const [railOpen,setRailOpen]=useState(()=>typeof window!=="undefined" && window.matchMedia("(min-width: 1450px)").matches);
-  const hasRail=["/","/hoje","/projetos"].includes(pathname);
-  const {userId}=useNexus();
+  const [railOpen, setRailOpen] = useState(false);
+  const hasRail = ["/", "/hoje", "/projetos"].includes(pathname);
+  const { userId } = useNexus();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("nexos-atlas-sidebar") === "collapsed";
@@ -42,7 +42,10 @@ export function AppShell({ pathname, children }: AppShellProps) {
   });
   useEffect(() => {
     try {
-      localStorage.setItem("nexos-atlas-sidebar", collapsed ? "collapsed" : "open");
+      localStorage.setItem(
+        "nexos-atlas-sidebar",
+        collapsed ? "collapsed" : "open",
+      );
     } catch {
       /* The menu still works without persistent storage. */
     }
@@ -75,7 +78,11 @@ export function AppShell({ pathname, children }: AppShellProps) {
   }, []);
 
   return (
-    <div className={`app-shell atlas-shell ${collapsed ? "app-shell--collapsed" : ""}`} data-atlas-sector={flightSector(pathname)[2]} data-atlas-route={flightSector(pathname)[0]}>
+    <div
+      className={`app-shell atlas-shell ${collapsed ? "app-shell--collapsed" : ""}`}
+      data-atlas-sector={flightSector(pathname)[2]}
+      data-atlas-route={flightSector(pathname)[0]}
+    >
       <a className="skip-link" href="#nexos-content">
         Ir para o conteúdo
       </a>
@@ -86,20 +93,33 @@ export function AppShell({ pathname, children }: AppShellProps) {
         onToggle={() => setCollapsed((value) => !value)}
       />
       <div className="app-shell__content">
-        <Topbar pathname={pathname} railOpen={hasRail&&railOpen} onToggleRail={hasRail?()=>setRailOpen(v=>!v):undefined} />
-        <div className={"orbit-workspace" + (hasRail && railOpen ? " orbit-workspace--context" : "")}>
-        <main
-          id="nexos-content"
-          tabIndex={-1}
-          className="page-content"
-          data-flight-sector={flightSector(pathname)[2]}
-          key={pathname}
+        <Topbar
+          pathname={pathname}
+          railOpen={hasRail && railOpen}
+          onToggleRail={hasRail ? () => setRailOpen((v) => !v) : undefined}
+        />
+        <div
+          className={
+            "orbit-workspace" +
+            (hasRail && railOpen ? " orbit-workspace--context" : "")
+          }
         >
-          <NexModuleBridge pathname={pathname} />
-          {children}
-          <RelatedAreas pathname={pathname} />
-        </main>
-        {hasRail && railOpen && <OrbitContextRail pathname={pathname} onClose={()=>setRailOpen(false)} />}
+          <main
+            id="nexos-content"
+            tabIndex={-1}
+            className="page-content"
+            data-flight-sector={flightSector(pathname)[2]}
+            key={pathname}
+          >
+            {children}
+            <RelatedAreas pathname={pathname} />
+          </main>
+          {hasRail && railOpen && (
+            <OrbitContextRail
+              pathname={pathname}
+              onClose={() => setRailOpen(false)}
+            />
+          )}
         </div>
       </div>
       <MobileDock pathname={pathname} />
@@ -113,7 +133,7 @@ export function AppShell({ pathname, children }: AppShellProps) {
           <NexDesktop />
         </Suspense>
       )}
-      {userId && <NexMacBridge key={userId}/>}
+      {userId && <NexMacBridge key={userId} />}
       <CommandPalette />
       <QuickCaptureModal />
       <ProfileModal />

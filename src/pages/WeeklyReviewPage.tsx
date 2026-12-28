@@ -1,3 +1,4 @@
+import { SectionSwitch } from "../components/SectionSwitch";
 import { OrbitStationArt } from "../components/OrbitStationArt";
 import { entityPath } from "../lib/navigation-state";
 import { StellarSpark } from "../components/CosmicEnvironment";
@@ -32,6 +33,8 @@ const lines = (value: string) =>
 const tomorrow = () => dateKey(shiftDate(civilDate(dateKey()), 1));
 
 export function WeeklyReviewPage() {
+  const [panel, setPanel] = useState(0);
+
   const { workspace, saveReview, processMission, loading, error, refresh } =
     useNexus();
   const weekStart = monday();
@@ -145,8 +148,11 @@ export function WeeklyReviewPage() {
 
   return (
     <div className="page-stack review-page review-page--consultable">
-      <section className="orbital-heading page-hero--indigo orbit-station-heading" data-station="review">
-        <OrbitStationArt station="review"/>
+      <section
+        className="orbital-heading page-hero--indigo orbit-station-heading"
+        data-station="review"
+      >
+        <OrbitStationArt station="review" />
         <div>
           <span className="eyebrow">Fim da semana</span>
           <h1>
@@ -175,50 +181,62 @@ export function WeeklyReviewPage() {
         </p>
       )}
       {saved && <p role="status">Revisão salva.</p>}
-      <section className="review-recalibration">
-      <SurfaceCard
-        tone={overdue.length || stale.length ? "amber" : "green"}
-        className="review-context-signal"
-      >
-        <div>
-          <span className="eyebrow">Diagnóstico automático</span>
-          <h2>{nextWeekSignal}</h2>
-        </div>
-        <button
-          className="secondary-button"
-          onClick={() => navigate("/calendario")}
-        >
-          <CalendarDays size={14} />
-          Ver próxima semana
-        </button>
-      </SurfaceCard>
+      <details className="station-fold">
+        <summary>Resumo da semana · {nextWeekSignal}</summary>
+        <section className="review-recalibration">
+          <SurfaceCard
+            tone={overdue.length || stale.length ? "amber" : "green"}
+            className="review-context-signal"
+          >
+            <div>
+              <span className="eyebrow">Diagnóstico automático</span>
+              <h2>{nextWeekSignal}</h2>
+            </div>
+            <button
+              className="secondary-button"
+              onClick={() => navigate("/calendario")}
+            >
+              <CalendarDays size={14} />
+              Ver próxima semana
+            </button>
+          </SurfaceCard>
 
-      <section className="review-pulse-grid">
-        <SurfaceCard tone="violet">
-          <span>XP</span>
-          <strong>{xp}</strong>
-          <small>registrado</small>
-        </SurfaceCard>
-        <SurfaceCard tone="blue">
-          <span>Foco</span>
-          <strong>{focusMinutes}m</strong>
-          <small>tempo registrado</small>
-        </SurfaceCard>
-        <SurfaceCard tone="green">
-          <span>Missões</span>
-          <strong>{completed}</strong>
-          <small>concluídas</small>
-        </SurfaceCard>
-        <SurfaceCard tone={overdue.length ? "amber" : "green"}>
-          <span>Atrasadas</span>
-          <strong>{overdue.length}</strong>
-          <small>precisam de decisão</small>
-        </SurfaceCard>
-      </section>
-
-      </section>
-      <section className="review-layout review-journal">
-        <div className="review-form-stack"><div className="review-journal-heading"><span className="eyebrow">Registro pessoal</span><h2>Recalibrar a rota</h2></div>
+          <section className="review-pulse-grid">
+            <SurfaceCard tone="violet">
+              <span>XP</span>
+              <strong>{xp}</strong>
+              <small>registrado</small>
+            </SurfaceCard>
+            <SurfaceCard tone="blue">
+              <span>Foco</span>
+              <strong>{focusMinutes}m</strong>
+              <small>tempo registrado</small>
+            </SurfaceCard>
+            <SurfaceCard tone="green">
+              <span>Missões</span>
+              <strong>{completed}</strong>
+              <small>concluídas</small>
+            </SurfaceCard>
+            <SurfaceCard tone={overdue.length ? "amber" : "green"}>
+              <span>Atrasadas</span>
+              <strong>{overdue.length}</strong>
+              <small>precisam de decisão</small>
+            </SurfaceCard>
+          </section>
+        </section>
+      </details>
+      <SectionSwitch
+        label="Revisão semanal"
+        items={["Escrever revisão", "Pendências e histórico"]}
+        value={panel}
+        onChange={setPanel}
+      />
+      <section className="review-layout review-journal" data-panel={panel}>
+        <div className="review-form-stack">
+          <div className="review-journal-heading">
+            <span className="eyebrow">Registro pessoal</span>
+            <h2>Recalibrar a rota</h2>
+          </div>
           <SurfaceCard
             tone="indigo"
             eyebrow="Sua avaliação"
@@ -317,7 +335,11 @@ export function WeeklyReviewPage() {
           </SurfaceCard>
         </div>
 
-        <aside className="review-diagnostics"><div className="review-journal-heading"><span className="eyebrow">Evidências / contexto</span><h2>O que pede decisão</h2></div>
+        <aside className="review-diagnostics">
+          <div className="review-journal-heading">
+            <span className="eyebrow">Evidências / contexto</span>
+            <h2>O que pede decisão</h2>
+          </div>
           <SurfaceCard
             tone={overdue.length ? "amber" : "green"}
             eyebrow="Atrasos"

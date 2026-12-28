@@ -113,3 +113,9 @@ A01 constrói a base de IA gratuita, chat/voz, OAuth incremental e memória sobr
 | O02 | Em revisão | Shell macOS WebKit, build universal e DMG de candidato | build, assinatura, hdiutil verify, teste de login e rotas |
 
 Base: ab9686a0caffa95eefb4dc4e30e5a43cb21d9d69. Sem alteração de dados, RLS, OAuth, domínio do Worker ou cobrança. Publicação de produção separada da revisão.
+
+## O27 · Planejador diário e navegação adaptável
+
+Em revisão na branch `feat/orbit-daily-planner`, sobre `2b3db4d`. Depende da navegação N01, do planejamento A08/A23, do shell O01, do atlas O10 e da identidade O20. A interface web pertence a AppShell e aos componentes e estilos de cada página. Ocorrências, tempo disponível e distribuição semanal pertencem a calendar-occurrences, execution-plan, routine-context e week-layout.
+
+Aceite técnico com `npm run check`, inspeção das 21 rotas em celular e desktop, entrada sem demonstração e testes interativos de agenda, captura, metas e foco. A prova visual usa dados de demonstração isolados. Validação em aparelho físico e conta real fica separada da revisão. Sem alterações de banco, integrações, distribuição nativa ou publicação. Decisões em [Orbit Midnight](ORBIT_MIDNIGHT.md).

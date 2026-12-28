@@ -533,3 +533,195 @@
 .orbit-heat-cell[data-load="2"] .orbit-heat-fill{background:color-mix(in srgb,var(--blue) 40%,var(--panel));}
 .orbit-heat-cell[data-load="3"] .orbit-heat-fill{background:color-mix(in srgb,var(--blue) 60%,var(--panel));}
 .orbit-heat-cell[data-load="4"] .orbit-heat-fill{background:color-mix(in srgb,var(--blue) 80%,var(--panel));}
+
+.week-planner {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  container: week / inline-size;
+}
+.week-days,
+.week-timeline {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.week-days {
+  padding-left: 34px;
+}
+.week-days button {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 0;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.week-days b {
+  font-size: 18px;
+  color: var(--text);
+}
+.week-days small,
+.week-planner > small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.week-days i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.week-days [data-planned="true"] {
+  background: var(--blue);
+}
+.week-days button[aria-pressed="true"],
+.week-days button:hover {
+  background: var(--orbit-selection);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.week-timeline {
+  grid-template-columns: 31px repeat(7, minmax(0, 1fr));
+  overflow-y: auto;
+  max-height: min(420px, 50dvh);
+  scrollbar-width: none;
+  border-block: 1px solid var(--hairline);
+}
+.week-track,
+.week-hours {
+  position: relative;
+  height: 1056px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--hairline) 0 1px,
+    transparent 1px 44px
+  );
+}
+.week-hours span {
+  display: block;
+  font-size: 10px;
+  height: 44px;
+  color: var(--muted);
+  padding-top: 3px;
+}
+.week-track[data-selected="true"] {
+  background-color: color-mix(in srgb, var(--blue) 8%, transparent);
+}
+.week-track button {
+  container: slot / inline-size;
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  border: 0;
+  box-shadow: inset 2px 0 var(--blue);
+  border-radius: 5px;
+  background: var(--orbit-selection);
+  color: var(--text);
+  font-size: 11px;
+  padding: 0 3px;
+  overflow-wrap: anywhere;
+}
+.week-track button span {
+  display: block;
+  color: var(--blue);
+  font-weight: 650;
+  font-size: 10px;
+}
+.week-track button[data-optional="true"] {
+  box-shadow: inset 2px 0 var(--violet);
+  background: color-mix(in srgb, var(--violet) 18%, var(--panel));
+}
+.week-track button:is(:hover, :focus-visible) {
+  outline: 1px solid var(--blue);
+  z-index: 2;
+}
+.week-track button:focus-visible {
+  min-height: 44px;
+}
+.week-track button strong {
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+.week-planner > small span:last-child {
+  display: none;
+}
+@container slot (max-width: 63px) {
+  .week-track button strong {
+    display: none;
+  }
+  .week-track button span {
+    text-align: center;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    letter-spacing: -0.04em;
+  }
+}
+@container slot (max-width: 25px) {
+  .week-track button span {
+    display: none;
+  }
+}
+@container week (max-width: 460px) {
+  .week-planner > small span:first-child,
+  .week-days small {
+    display: none;
+  }
+  .week-planner > small span:last-child {
+    display: inline;
+  }
+  .week-days,
+  .week-timeline {
+    gap: 2px;
+  }
+  .week-days {
+    padding-left: 25px;
+  }
+  .week-timeline {
+    grid-template-columns: 23px repeat(7, minmax(0, 1fr));
+  }
+  .week-days button {
+    border-radius: 9px;
+  }
+  .week-days button span {
+    font-size: 9px;
+  }
+  .week-track button {
+    padding: 0 1px;
+  }
+}
+@media (max-width: 1000px) {
+  .calendar-page .calendar-layout--consultable {
+    display: flex;
+    flex-direction: column;
+  }
+  .calendar-page .calendar-chart-column {
+    display: contents;
+  }
+  .calendar-page .calendar-layout--consultable > *,
+  .calendar-chart-column > * {
+    width: 100%;
+    min-width: 0;
+  }
+  .calendar-page .calendar-day-inspector {
+    order: 1;
+    scroll-margin-top: 10px;
+  }
+  .calendar-page .calendar-chart-column > .surface-card:not(.calendar-card) {
+    order: 2;
+  }
+  .calendar-page .orbit-week-atlas {
+    order: 3;
+  }
+}

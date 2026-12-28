@@ -111,3 +111,11 @@ Feedback do titular após a instalação 0.3.5: símbolo mais pesado que a famí
 ## O25 · Ícone de aplicativo transparente
 
 Pedido explícito do titular: remover somente o fundo do ícone Orbit, como nos demais aplicativos. O SVG público é agora idêntico ao SVG de marca; MakeIcon.swift deixa o canvas transparente e verifica os quatro cantos de cada raster antes de gerar o ICNS. Geometria, espessura 90/48, cores, dimensões e atualizador preservados. 0.3.7 (build 8). Publicação e validação física pendentes.
+
+## O27 · Planejador diário e navegação adaptável
+
+O pedido de revisão geral e o vídeo de referência orientaram três decisões. A primeira tela aproxima próxima ação, horários e pendências. A agenda semanal distribui compromissos simultâneos em colunas e permite inspecionar um dia. O mapa de metas abre o detalhe correspondente. Cores, símbolo, temas e movimento reduzido seguem o Orbit.
+
+No celular, a barra inferior reúne Agora, Calendário, Foco, captura rápida e Áreas. Hoje continua disponível. As páginas separam a consulta do cadastro e deixam controles secundários recolhidos. No desktop, a navegação lateral preserva o acesso ao restante do espaço.
+
+A sugestão de foco considera o tempo até o próximo compromisso obrigatório ou aula, o limite das 22h, a duração das missões e o estado do projeto. O usuário confirma o início da sessão. Os atalhos preservam o contexto ao abrir o horário de estudos, o dia do calendário ou a missão em foco. Os dados de teste ficam restritos ao modo de demonstração.

@@ -134,8 +134,11 @@ export function RoutinesPage() {
 
   return (
     <div className="page-stack routines-page routines-page--consultable">
-      <section className="orbital-heading orbit-station-heading" data-station="routines">
-        <OrbitStationArt station="routines"/>
+      <section
+        className="orbital-heading orbit-station-heading"
+        data-station="routines"
+      >
+        <OrbitStationArt station="routines" />
         <div>
           <span className="eyebrow">Passos recorrentes</span>
           <h1>
@@ -164,57 +167,165 @@ export function RoutinesPage() {
           {actionError}
         </p>
       )}
-      <section className="rhythm-station" aria-label="Ritmo do dia">
-      <SurfaceCard
-        tone={relevant ? "green" : "slate"}
-        className="routine-now-signal"
+      <section
+        className="orbit-routine-path"
+        aria-label="Sequência das rotinas de hoje"
       >
-        <div>
-          <span className="eyebrow">Agora</span>
-          <h2>
-            {relevant
-              ? `${relevant.icon ?? "◌"} ${relevant.name}`
-              : "Nenhuma rotina precisa de atenção agora"}
-          </h2>
-          <p>
-            {relevant?.description ??
-              "O espaço entre abertura e fechamento do dia pertence à rotina real: escola, estudo, família, descanso e compromissos."}
-          </p>
-        </div>
-        {relevant && (
-          <button
-            className="secondary-button"
-            onClick={() => inspect(relevant.id)}
-          >
-            Consultar <ChevronRight size={14} />
-          </button>
-        )}
-      </SurfaceCard>
-
-      <section className="routine-summary">
-        <SurfaceCard tone="green">
-          <div className="rhythm-dial" aria-label={`${pct}% das etapas concluídas`}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--hairline)" strokeWidth="2" strokeDasharray="2 4"/><circle cx="50" cy="50" r="36" fill="none" stroke="var(--hairline)" strokeWidth="5"/><circle cx="50" cy="50" r="36" fill="none" stroke="var(--green)" strokeWidth="5" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,pct))} 100`} transform="rotate(-90 50 50)"/></svg><strong>{pct}%</strong></div>
-          <div className="routine-progress">
-            <div>
-              <span className="eyebrow">Hoje</span>
-              <strong>
-                {done}
-                <em>/ {total}</em>
-              </strong>
-              <p>microetapas concluídas</p>
-            </div>
-            <div className="big-progress">
-              <span style={{ width: `${pct}%` }} />
-            </div>
+        <header>
+          <div>
+            <span className="eyebrow">Ritmo de hoje</span>
+            <h2>Percurso diário</h2>
           </div>
-        </SurfaceCard>
+          <strong>
+            {done}/{total} etapas
+          </strong>
+        </header>
+        <div className="orbit-routine-periods">
+          {(["morning", "afternoon", "evening", "anytime"] as const).map(
+            (period, index) => {
+              const rows = todayRoutines.filter((r) => r.period === period);
+              return (
+                <div className="orbit-routine-period" key={period}>
+                  <header>
+                    <span className="orbit-period-marker">
+                      {["01", "02", "03", "04"][index]}
+                    </span>
+                    <strong>
+                      {["Manhã", "Tarde", "Noite", "Flexível"][index]}
+                    </strong>
+                  </header>
+                  {rows.length ? (
+                    rows.map((r) => {
+                      const items = r.routine_items ?? [],
+                        n = items.filter((i) => completed.has(i.id)).length;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={selectedId === r.id}
+                          onClick={() => inspect(r.id)}
+                        >
+                          <span>{r.name}</span>
+                          <strong>
+                            {n}/{items.length}
+                          </strong>
+                          <div
+                            className="orbit-routine-steps"
+                            aria-hidden="true"
+                          >
+                            {items.slice(0, 24).map((i) => (
+                              <i key={i.id} data-done={completed.has(i.id)} />
+                            ))}
+                          </div>
+                          {items.length > 24 && (
+                            <small>Primeiras 24 etapas</small>
+                          )}
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <small>Nenhuma prevista</small>
+                  )}
+                </div>
+              );
+            },
+          )}
+        </div>
+        <small className="muted">
+          Organização pelo período cadastrado, sem horários ou sequências
+          obrigatórias inventados.
+        </small>
       </section>
+      <details className="station-fold">
+        <summary>Ritmo e histórico de rotinas</summary>{" "}
+        <section className="rhythm-station" aria-label="Ritmo do dia">
+          <SurfaceCard
+            tone={relevant ? "green" : "slate"}
+            className="routine-now-signal"
+          >
+            <div>
+              <span className="eyebrow">Agora</span>
+              <h2>
+                {relevant
+                  ? `${relevant.icon ?? "◌"} ${relevant.name}`
+                  : "Nenhuma rotina precisa de atenção agora"}
+              </h2>
+              <p>
+                {relevant?.description ??
+                  "O espaço entre abertura e fechamento do dia pertence à rotina real: escola, estudo, família, descanso e compromissos."}
+              </p>
+            </div>
+            {relevant && (
+              <button
+                className="secondary-button"
+                onClick={() => inspect(relevant.id)}
+              >
+                Consultar <ChevronRight size={14} />
+              </button>
+            )}
+          </SurfaceCard>
 
-      </section>
-      <section className="orbit-routine-path" aria-label="Sequência das rotinas de hoje"><header><div><span className="eyebrow">Ritmo de hoje</span><h2>Percurso diário</h2></div><strong>{done}/{total} etapas</strong></header>
-      <div className="orbit-routine-periods">{(["morning","afternoon","evening","anytime"] as const).map((period,index)=>{const rows=todayRoutines.filter(r=>r.period===period);return <div className="orbit-routine-period" key={period}><header><span className="orbit-period-marker">{["01","02","03","04"][index]}</span><strong>{["Manhã","Tarde","Noite","Flexível"][index]}</strong></header>{rows.length?rows.map(r=>{const items=r.routine_items??[],n=items.filter(i=>completed.has(i.id)).length;return <button key={r.id} type="button" disabled={busy} aria-pressed={selectedId===r.id} onClick={()=>inspect(r.id)}><span>{r.name}</span><strong>{n}/{items.length}</strong><div className="orbit-routine-steps" aria-hidden="true">{items.slice(0,24).map(i=><i key={i.id} data-done={completed.has(i.id)}/>)}</div>{items.length>24&&<small>Primeiras 24 etapas</small>}</button>}):<small>Nenhuma prevista</small>}</div>})}</div><small className="muted">Organização pelo período cadastrado, sem horários ou sequências obrigatórias inventados.</small></section>
-      <RoutineRhythm />
-      <div className="rhythm-register-heading"><span className="eyebrow">Sequências registradas</span><h2>Rituais do cotidiano</h2></div>
+          <section className="routine-summary">
+            <SurfaceCard tone="green">
+              <div
+                className="rhythm-dial"
+                aria-label={`${pct}% das etapas concluídas`}
+              >
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="44"
+                    fill="none"
+                    stroke="var(--hairline)"
+                    strokeWidth="2"
+                    strokeDasharray="2 4"
+                  />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="36"
+                    fill="none"
+                    stroke="var(--hairline)"
+                    strokeWidth="5"
+                  />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="36"
+                    fill="none"
+                    stroke="var(--green)"
+                    strokeWidth="5"
+                    pathLength="100"
+                    strokeDasharray={`${Math.max(0, Math.min(100, pct))} 100`}
+                    transform="rotate(-90 50 50)"
+                  />
+                </svg>
+                <strong>{pct}%</strong>
+              </div>
+              <div className="routine-progress">
+                <div>
+                  <span className="eyebrow">Hoje</span>
+                  <strong>
+                    {done}
+                    <em>/ {total}</em>
+                  </strong>
+                  <p>microetapas concluídas</p>
+                </div>
+                <div className="big-progress">
+                  <span style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            </SurfaceCard>
+          </section>
+        </section>
+        <RoutineRhythm />
+      </details>
+      <div className="rhythm-register-heading">
+        <span className="eyebrow">Sequências registradas</span>
+        <h2>Rituais do cotidiano</h2>
+      </div>
       <section
         className={`routine-workspace ${selected ? "has-inspector" : ""}`}
       >

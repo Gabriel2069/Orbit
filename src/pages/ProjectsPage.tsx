@@ -43,7 +43,7 @@ export function ProjectsPage() {
   const nex = useNex(),
     location = useLocation();
   const [query, setQuery] = useState("");
-  const [portfolioView, setPortfolioView] = useState<"list" | "orbit">("orbit");
+  const [portfolioView, setPortfolioView] = useState<"list" | "orbit">("list");
   const [portfolioStatus, setPortfolioStatus] = useState("open");
   const [missingDirection, setMissingDirection] = useState(
     () => new URLSearchParams(location.search).get("direction") === "missing",
@@ -63,6 +63,9 @@ export function ProjectsPage() {
     error,
     refresh,
   } = useNexus();
+  const [showCreate, setShowCreate] = useState(() =>
+    new URLSearchParams(location.search).has("new"),
+  );
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -122,7 +125,12 @@ export function ProjectsPage() {
     ? Math.round(active.reduce((sum, p) => sum + p.progress, 0) / active.length)
     : 0;
   const withoutAction = active.filter((p) => !p.next_action).length;
-  const projectStates = (["Ideia", "Ativo", "Em espera", "Concluído", "Arquivado"] as const).map((status) => ({status, count:workspace.projects.filter(p=>p.status===status).length}));
+  const projectStates = (
+    ["Ideia", "Ativo", "Em espera", "Concluído", "Arquivado"] as const
+  ).map((status) => ({
+    status,
+    count: workspace.projects.filter((p) => p.status === status).length,
+  }));
   const selected = workspace.projects.find((p) => p.id === selectedId) ?? null;
   const summary = selected ? projectSummary(selected, workspace) : null;
   const linkedMissions = summary?.missions ?? [];
@@ -151,6 +159,10 @@ export function ProjectsPage() {
     setCreating(true);
     try {
       await addProject(name.trim());
+      setShowCreate(false);
+      setQuery("");
+      setMissingDirection(false);
+      setPortfolioStatus("all");
       setName("");
     } catch (err) {
       setActionError(
@@ -232,26 +244,28 @@ export function ProjectsPage() {
     return <WorkspaceFeedback error={error} retry={refresh} />;
   return (
     <div className="page-stack projects-page projects-page--consultable">
-      <section className="orbital-heading orbit-station-heading" data-station="projects">
-        <OrbitStationArt station="projects"/>
+      <section
+        className="orbital-heading orbit-station-heading"
+        data-station="projects"
+      >
+        <OrbitStationArt station="projects" />
         <div>
           <span className="eyebrow">Portfólio</span>
           <h1>
             Projetos
             <StellarSpark />
           </h1>
-          <p>
-            Selecione um projeto para enxergar direção, missões ligadas, prazo e
-            próximo passo. O objetivo aqui é destravar execução, não administrar
-            porcentagens.
-          </p>
+          <p>Acompanhe o avanço de cada projeto e escolha a próxima missão.</p>
         </div>
-        <div className="orbital-heading__status">
-          <BriefcaseBusiness size={17} />
-          <span>{active.length} ativos</span>
-        </div>
+        <button
+          className="primary-button"
+          aria-expanded={showCreate}
+          onClick={() => setShowCreate(!showCreate)}
+        >
+          <CirclePlus size={17} />
+          {showCreate ? "Fechar criação" : "Novo projeto"}
+        </button>{" "}
       </section>
-
       {error && <WorkspaceFeedback error={error} retry={refresh} />}
       {selectedId && !selected && !loading && !error && (
         <p className="orbital-action-error" role="status">
@@ -263,125 +277,281 @@ export function ProjectsPage() {
           {actionError}
         </p>
       )}
-      <section className="portfolio-filter-frame" aria-label="Pesquisar no portfólio"><div className="portfolio-filter-title"><span className="eyebrow">Projetos</span><h2>Portfólio de projetos</h2><div className="orbit-portfolio-switch" role="group" aria-label="Visualização do portfólio"><button type="button" aria-pressed={portfolioView==="orbit"} onClick={()=>setPortfolioView("orbit")}>Órbitas</button><button type="button" aria-pressed={portfolioView==="list"} onClick={()=>setPortfolioView("list")}>Lista</button></div></div>
-      <section className="execution-filters" aria-label="Recorte dos projetos">
-        <label>
-          Buscar projeto
-          <input
-            type="search"
-            maxLength={200}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nome, descrição ou próxima ação"
-          />
-        </label>
-        <label>
-          Estado
-          <select
-            aria-label="Estado dos projetos"
-            value={portfolioStatus}
-            onChange={(e) => setPortfolioStatus(e.target.value)}
+      {showCreate && (
+        <SurfaceCard tone="violet" className="project-create">
+          <div>
+            <span className="eyebrow">Novo projeto</span>
+            <h2>Criar um projeto</h2>
+          </div>
+          <div className="project-create__form">
+            <input
+              disabled={creating}
+              aria-label="Nome do projeto"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void submit()}
+              placeholder="Nome do projeto…"
+            />
+            <button
+              className="primary-button"
+              disabled={
+                creating || Boolean(busy) || Boolean(error) || !name.trim()
+              }
+              onClick={() => void submit()}
+            >
+              <CirclePlus size={16} />
+              Criar
+            </button>
+          </div>
+        </SurfaceCard>
+      )}
+      <section
+        className="portfolio-filter-frame"
+        aria-label="Pesquisar no portfólio"
+      >
+        <div className="portfolio-filter-title">
+          <h2>
+            {portfolio.length} {portfolio.length === 1 ? "projeto" : "projetos"}
+          </h2>
+          <div
+            className="orbit-portfolio-switch"
+            role="group"
+            aria-label="Visualização do portfólio"
           >
-            <option value="open">Em aberto</option>
-            <option value="all">Todos os estados</option>
-            {["Ideia", "Ativo", "Em espera", "Concluído", "Arquivado"].map(
-              (s) => (
-                <option key={s}>{s}</option>
-              ),
-            )}
-          </select>
-        </label>
-        <label className="execution-filter-toggle">
-          <input
-            type="checkbox"
-            checked={missingDirection}
-            onChange={(e) => setMissingDirection(e.target.checked)}
-          />
-          Somente ativos sem próxima ação
-        </label>
-        <button
-          className="text-button"
-          onClick={() => {
-            setQuery("");
-            setPortfolioStatus("open");
-            setMissingDirection(false);
-          }}
+            <button
+              type="button"
+              aria-pressed={portfolioView === "orbit"}
+              onClick={() => setPortfolioView("orbit")}
+            >
+              Órbitas
+            </button>
+            <button
+              type="button"
+              aria-pressed={portfolioView === "list"}
+              onClick={() => setPortfolioView("list")}
+            >
+              Lista
+            </button>
+          </div>
+        </div>
+        <details className="station-fold">
+          <summary>
+            Buscar e filtrar{" "}
+            {query || portfolioStatus !== "open" || missingDirection
+              ? "· filtro ativo"
+              : ""}
+          </summary>
+          <section
+            className="execution-filters"
+            aria-label="Recorte dos projetos"
+          >
+            <label>
+              Buscar projeto
+              <input
+                type="search"
+                maxLength={200}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Nome, descrição ou próxima ação"
+              />
+            </label>
+            <label>
+              Estado
+              <select
+                aria-label="Estado dos projetos"
+                value={portfolioStatus}
+                onChange={(e) => setPortfolioStatus(e.target.value)}
+              >
+                <option value="open">Em aberto</option>
+                <option value="all">Todos os estados</option>
+                {["Ideia", "Ativo", "Em espera", "Concluído", "Arquivado"].map(
+                  (s) => (
+                    <option key={s}>{s}</option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="execution-filter-toggle">
+              <input
+                type="checkbox"
+                checked={missingDirection}
+                onChange={(e) => setMissingDirection(e.target.checked)}
+              />
+              Somente ativos sem próxima ação
+            </label>
+            <button
+              className="text-button"
+              onClick={() => {
+                setQuery("");
+                setPortfolioStatus("open");
+                setMissingDirection(false);
+              }}
+            >
+              Limpar filtros
+            </button>
+            <span role="status">
+              {portfolio.length} de {workspace.projects.length} projetos
+              carregados
+            </span>
+          </section>
+        </details>
+      </section>
+      {portfolioView === "orbit" && (
+        <OrbitPortfolioMap
+          projects={portfolio}
+          selectedId={selectedId}
+          onSelect={inspect}
+          disabled={Boolean(busy) || creating}
+        />
+      )}
+      {selected && (
+        <OrbitProjectRelations
+          project={selected}
+          missions={workspace.missions}
+        />
+      )}
+      <details className="station-fold portfolio-command">
+        <summary>
+          Visão geral · {active.length} ativos · {avg}% de progresso médio
+        </summary>{" "}
+        <section
+          className="portfolio-constellation"
+          aria-label="Mapa do portfólio"
         >
-          Limpar filtros
-        </button>
-        <span role="status">
-          {portfolio.length} de {workspace.projects.length} projetos carregados
-        </span>
-      </section>
-
-      </section>
-      {portfolioView==="orbit" && <OrbitPortfolioMap projects={portfolio} selectedId={selectedId} onSelect={inspect} disabled={Boolean(busy)||creating}/>}
-      {selected && <OrbitProjectRelations project={selected} missions={workspace.missions}/> }
-      <section className="portfolio-constellation" aria-label="Mapa do portfólio">
-        <div className="portfolio-constellation__summary"><span className="eyebrow">Visão global</span><strong>{workspace.projects.length}</strong><span>Projetos registrados</span><button className="text-button" onClick={()=>{setPortfolioStatus("all");setMissingDirection(false);setQuery("");}}>Ver todos <ArrowRight size={14}/></button></div>
-        <div className="portfolio-constellation__orbit"><svg viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="82" fill="none" stroke="var(--hairline)" strokeDasharray="1 5"/><circle cx="90" cy="90" r="66" fill="none" stroke="var(--hairline)" strokeWidth="10"/>{projectStates.map(({status,count},i)=>{const total=workspace.projects.length;const start=projectStates.slice(0,i).reduce((sum,s)=>sum+s.count,0);return count>0&&total>0?<circle key={status} cx="90" cy="90" r="66" fill="none" stroke={["var(--muted)","var(--cyan)","var(--amber)","var(--green)","var(--violet)"][i]} strokeWidth="10" pathLength="100" strokeDasharray={`${count/total*100} 100`} strokeDashoffset={-start/total*100} transform="rotate(-90 90 90)"/>:null;})}</svg><div><strong>{active.length}</strong><small>EM ABERTO</small></div></div>
-        <div className="portfolio-constellation__states">{projectStates.map(({status,count},i)=><button key={status} type="button" aria-pressed={portfolioStatus===status} onClick={()=>{setPortfolioStatus(status);setMissingDirection(false);setQuery("");}}><i style={{background:["var(--muted)","var(--cyan)","var(--amber)","var(--green)","var(--violet)"][i]}}/><span>{status}</span><strong>{count}</strong><ArrowRight size={13}/></button>)}</div>
-      </section>
-      <div className="portfolio-command">
-      <section className="projects-metrics">
-        <SurfaceCard tone="violet">
-          <span>Progresso médio</span>
-          <strong>{active.length ? `${avg}%` : "—"}</strong>
-          <small>projetos em aberto</small>
-        </SurfaceCard>
-        <SurfaceCard tone={withoutAction ? "amber" : "green"}>
-          <span>Sem próxima ação</span>
-          <strong>{withoutAction}</strong>
-          <small>
-            {withoutAction ? "precisam de decisão" : "todos têm direção"}
-          </small>
-        </SurfaceCard>
-        <SurfaceCard tone="blue">
-          <span>Missões ligadas</span>
-          <strong>
-            {
-              workspace.missions.filter(
-                (m) =>
-                  m.project_id && !["Feita", "Cancelada"].includes(m.status),
-              ).length
-            }
-          </strong>
-          <small>ações abertas</small>
-        </SurfaceCard>
-      </section>
-
-      <SurfaceCard tone="violet" className="project-create">
-        <div>
-          <span className="eyebrow">Novo projeto</span>
-          <h2>Criar um projeto</h2>
-        </div>
-        <div className="project-create__form">
-          <input
-            disabled={creating}
-            aria-label="Nome do projeto"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void submit()}
-            placeholder="Nome do projeto…"
-          />
-          <button
-            className="primary-button"
-            disabled={
-              creating || Boolean(busy) || Boolean(error) || !name.trim()
-            }
-            onClick={() => void submit()}
-          >
-            <CirclePlus size={16} />
-            Criar
-          </button>
-        </div>
-      </SurfaceCard>
-
-      </div>
+          <div className="portfolio-constellation__summary">
+            <span className="eyebrow">Visão global</span>
+            <strong>{workspace.projects.length}</strong>
+            <span>Projetos registrados</span>
+            <button
+              className="text-button"
+              onClick={() => {
+                setPortfolioStatus("all");
+                setMissingDirection(false);
+                setQuery("");
+              }}
+            >
+              Ver todos <ArrowRight size={14} />
+            </button>
+          </div>
+          <div className="portfolio-constellation__orbit">
+            <svg viewBox="0 0 180 180" aria-hidden="true">
+              <circle
+                cx="90"
+                cy="90"
+                r="82"
+                fill="none"
+                stroke="var(--hairline)"
+                strokeDasharray="1 5"
+              />
+              <circle
+                cx="90"
+                cy="90"
+                r="66"
+                fill="none"
+                stroke="var(--hairline)"
+                strokeWidth="10"
+              />
+              {projectStates.map(({ status, count }, i) => {
+                const total = workspace.projects.length;
+                const start = projectStates
+                  .slice(0, i)
+                  .reduce((sum, s) => sum + s.count, 0);
+                return count > 0 && total > 0 ? (
+                  <circle
+                    key={status}
+                    cx="90"
+                    cy="90"
+                    r="66"
+                    fill="none"
+                    stroke={
+                      [
+                        "var(--muted)",
+                        "var(--cyan)",
+                        "var(--amber)",
+                        "var(--green)",
+                        "var(--violet)",
+                      ][i]
+                    }
+                    strokeWidth="10"
+                    pathLength="100"
+                    strokeDasharray={`${(count / total) * 100} 100`}
+                    strokeDashoffset={(-start / total) * 100}
+                    transform="rotate(-90 90 90)"
+                  />
+                ) : null;
+              })}
+            </svg>
+            <div>
+              <strong>{active.length}</strong>
+              <small>EM ABERTO</small>
+            </div>
+          </div>
+          <div className="portfolio-constellation__states">
+            {projectStates.map(({ status, count }, i) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={portfolioStatus === status}
+                onClick={() => {
+                  setPortfolioStatus(status);
+                  setMissingDirection(false);
+                  setQuery("");
+                }}
+              >
+                <i
+                  style={{
+                    background: [
+                      "var(--muted)",
+                      "var(--cyan)",
+                      "var(--amber)",
+                      "var(--green)",
+                      "var(--violet)",
+                    ][i],
+                  }}
+                />
+                <span>{status}</span>
+                <strong>{count}</strong>
+                <ArrowRight size={13} />
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="projects-metrics">
+          <SurfaceCard tone="violet">
+            <span>Progresso médio</span>
+            <strong>{active.length ? `${avg}%` : "—"}</strong>
+            <small>projetos em aberto</small>
+          </SurfaceCard>
+          <SurfaceCard tone={withoutAction ? "amber" : "green"}>
+            <span>Sem próxima ação</span>
+            <strong>{withoutAction}</strong>
+            <small>
+              {withoutAction ? "precisam de decisão" : "todos têm direção"}
+            </small>
+          </SurfaceCard>
+          <SurfaceCard tone="blue">
+            <span>Missões ligadas</span>
+            <strong>
+              {
+                workspace.missions.filter(
+                  (m) =>
+                    m.project_id && !["Feita", "Cancelada"].includes(m.status),
+                ).length
+              }
+            </strong>
+            <small>ações abertas</small>
+          </SurfaceCard>
+        </section>
+      </details>{" "}
       <section
         className={`project-workspace ${selected ? "has-inspector" : ""}`}
       >
-        <div className={"project-portfolio-grid project-portfolio-grid--interactive"+(portfolioView==="orbit"?" orbit-portfolio-grid":"")}>
+        <div
+          className={
+            "project-portfolio-grid project-portfolio-grid--interactive" +
+            (portfolioView === "orbit" ? " orbit-portfolio-grid" : "")
+          }
+        >
           {portfolio.length ? (
             portfolio.map((project, index) => {
               const linked = workspace.missions.filter(
@@ -398,20 +568,52 @@ export function ProjectsPage() {
                   key={project.id}
                   onClick={() => inspect(project)}
                 >
-                  <div className="portfolio-index" aria-hidden="true">{String(index + 1).padStart(2,"0")}</div>
+                  <div className="portfolio-index" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </div>
                   <div className="project-command-card__top">
                     <span
                       className={`rank-badge rank-${project.priority === "Crítica" ? "S" : project.priority === "Alta" ? "A" : project.priority === "Média" ? "B" : "C"}`}
                     >
                       {project.priority}
                     </span>
-                    <span>{project.status}</span><span>Nv. {project.level}</span>
+                    <span>{project.status}</span>
+                    <span>Nv. {project.level}</span>
                   </div>
-                  <div className="portfolio-project-copy"><h3>{project.name}</h3>
-                  <p>
-                    {project.description || "Resultado maior em andamento."}
-                  </p></div>
-                  <div className="portfolio-progress-lens"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="var(--hairline)" strokeWidth="3"/><circle cx="32" cy="32" r="27" fill="none" stroke="var(--deck-accent)" strokeWidth="3" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,project.progress))} 100`} strokeLinecap="round" transform="rotate(-90 32 32)"/></svg><strong>{project.progress}<small>%</small></strong></div>
+                  <div className="portfolio-project-copy">
+                    <h3>{project.name}</h3>
+                    <p>
+                      {project.description || "Resultado maior em andamento."}
+                    </p>
+                  </div>
+                  <div className="portfolio-progress-lens">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="27"
+                        fill="none"
+                        stroke="var(--hairline)"
+                        strokeWidth="3"
+                      />
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="27"
+                        fill="none"
+                        stroke="var(--deck-accent)"
+                        strokeWidth="3"
+                        pathLength="100"
+                        strokeDasharray={`${Math.max(0, Math.min(100, project.progress))} 100`}
+                        strokeLinecap="round"
+                        transform="rotate(-90 32 32)"
+                      />
+                    </svg>
+                    <strong>
+                      {project.progress}
+                      <small>%</small>
+                    </strong>
+                  </div>
                   <div className="project-progress-line">
                     <div>
                       <span>Progresso</span>
