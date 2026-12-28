@@ -469,3 +469,37 @@
 .orbit-relation-branch button:hover{border-color:var(--branch);background:var(--orbit-selection);}
 .orbit-relation-branch>small{color:var(--muted);font-size:10px;}
 @media(max-width:700px){.orbit-relations-branches{grid-template-columns:1fr;padding-top:0;}.orbit-relations-branches:before,.orbit-relation-branch:before{content:none;}}
+
+.projects-page details.portfolio-command {
+  display: block;
+}
+.projects-page .portfolio-filter-frame {
+  padding-block: 0;
+  gap: 5px;
+  border-block: 0;
+}
+.projects-page .portfolio-filter-title {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+.projects-page .portfolio-filter-title h2 {
+  font-size: 18px;
+}
+.projects-page .portfolio-filter-frame .station-fold {
+  border-bottom: 0;
+}
+.projects-page .project-create__form {
+  min-width: 0;
+}
+@media (max-width: 620px) {
+  .projects-page .project-create,
+  .projects-page .project-create__form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

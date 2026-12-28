@@ -122,10 +122,15 @@ export function MissionsPage() {
       durationFilter,
     ],
   );
-  const filtered = baseFiltered.filter((mission) => rank === "Todos" || mission.rank === rank);
-  const eligible = new Set(executionCandidates(workspace).map(m=>m.id));
-  const rankCounts = ["D","C","B","A","S"].map(value=>({value,count:baseFiltered.filter(m=>m.rank===value).length}));
-  const maxRankCount = Math.max(1,...rankCounts.map(r=>r.count));
+  const filtered = baseFiltered.filter(
+    (mission) => rank === "Todos" || mission.rank === rank,
+  );
+  const eligible = new Set(executionCandidates(workspace).map((m) => m.id));
+  const rankCounts = ["D", "C", "B", "A", "S"].map((value) => ({
+    value,
+    count: baseFiltered.filter((m) => m.rank === value).length,
+  }));
+  const maxRankCount = Math.max(1, ...rankCounts.map((r) => r.count));
   const inbox = filtered.filter((m) => m.status === "Inbox");
   const active = filtered.filter(
     (m) => m.status === "A fazer" || m.status === "Em andamento",
@@ -135,7 +140,7 @@ export function MissionsPage() {
   const focusQueue = useMemo(
     () =>
       rankMissions(
-        active.filter(m=>eligible.has(m.id)),
+        active.filter((m) => eligible.has(m.id)),
         workspace.checkin?.checkin_date === dateKey()
           ? workspace.checkin
           : null,
@@ -234,8 +239,11 @@ export function MissionsPage() {
 
   return (
     <div className="page-stack missions-page missions-page--consultable">
-      <section className="orbital-heading orbit-station-heading" data-station="missions">
-        <OrbitStationArt station="missions"/>
+      <section
+        className="orbital-heading orbit-station-heading"
+        data-station="missions"
+      >
+        <OrbitStationArt station="missions" />
         <div>
           <span className="eyebrow">Tarefas e ações</span>
           <h1>
@@ -266,185 +274,247 @@ export function MissionsPage() {
         </p>
       )}
       <section className="mission-command-deck" aria-label="Controle da fila">
-      <section className="mission-context-strip">
-        <button
-          disabled={!focusTarget}
-          className={focusTarget ? "has-action" : ""}
-          onClick={() => focusTarget && inspect(focusTarget.id)}
-        >
-          <span>Próxima recomendada</span>
-          <strong>{focusTarget?.title ?? "Nenhuma missão ativa"}</strong>
-          <small>
-            {focusTarget
-              ? `${focusTarget.duration_minutes ?? 45} min · ${dueLabel(focusTarget.due_at)}`
-              : "A fila está limpa"}
-          </small>
-        </button>
-        <button
-          onClick={() => {
-            setDeadlineFilter("overdue");
-            setView("list");
-          }}
-        >
-          <span>Atrasadas</span>
-          <strong>{overdueCount}</strong>
-          <small>
-            {overdueCount ? "precisam de decisão" : "nenhuma pendência vencida"}
-          </small>
-        </button>
-        <button onClick={() => setView("board")}>
-          <span>Em aberto</span>
-          <strong>{active.length}</strong>
-          <small>{totalXp} XP possíveis</small>
-        </button>
-      </section>
-
-      <div className="mission-command-deck__controls">
-      <section className="mission-toolbar">
-        <div className="mission-search">
-          <Search size={15} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            maxLength={200}
-            aria-label="Buscar missão"
-            placeholder="Buscar missão…"
-          />
-        </div>
-        <div className="view-switcher" aria-label="Visualização das missões">
+        <section className="mission-context-strip">
           <button
-            aria-pressed={view === "board"}
-            className={view === "board" ? "active" : ""}
-            onClick={() => setView("board")}
+            disabled={!focusTarget}
+            className={focusTarget ? "has-action" : ""}
+            onClick={() => focusTarget && inspect(focusTarget.id)}
           >
-            <LayoutGrid size={14} />
-            <span>Quadro</span>
+            <span>Próxima recomendada</span>
+            <strong>{focusTarget?.title ?? "Nenhuma missão ativa"}</strong>
+            <small>
+              {focusTarget
+                ? `${focusTarget.duration_minutes ?? 45} min · ${dueLabel(focusTarget.due_at)}`
+                : "A fila está limpa"}
+            </small>
           </button>
           <button
-            aria-pressed={view === "list"}
-            className={view === "list" ? "active" : ""}
-            onClick={() => setView("list")}
-          >
-            <List size={14} />
-            <span>Lista</span>
-          </button>
-          <button
-            aria-pressed={view === "focus"}
-            className={view === "focus" ? "active" : ""}
-            onClick={() => setView("focus")}
-          >
-            <Crosshair size={14} />
-            <span>Foco</span>
-          </button>
-        </div>
-        <div className="mission-rank-spectrum" aria-label="Filtrar por rank">
-          <div><span className="eyebrow">Distribuição / recorte atual</span><button type="button" aria-pressed={rank==="Todos"} onClick={()=>setRank("Todos")}>Todos · {baseFiltered.length}</button></div>
-          <div className="mission-rank-spectrum__bars">{rankCounts.map(({value,count})=><button key={value} type="button" aria-label={`Rank ${value}, ${count} missões`} aria-pressed={rank===value} onClick={()=>setRank(value)}><span>{count}</span><i><b style={{height:(100*count/maxRankCount)+"%"}}/></i><strong>{value}</strong></button>)}</div>
-        </div>
-        <div className="mission-potential">
-          <Zap size={14} />
-          <span>{totalXp} XP em aberto</span>
-        </div>
-      </section>
-
-      <section className="execution-filters" aria-label="Recorte das missões">
-        <label>
-          Projeto
-          <select
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            aria-label="Projeto das missões"
-          >
-            <option value="">Todos os projetos</option>
-            <option value="none">Sem projeto</option>
-            {workspace.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            {projectFilter &&
-              projectFilter !== "none" &&
-              !workspace.projects.some((p) => p.id === projectFilter) && (
-                <option value={projectFilter}>Projeto não carregado</option>
-              )}
-          </select>
-        </label>
-        <label>
-          Estado
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
+            onClick={() => {
+              setDeadlineFilter("overdue");
               setView("list");
             }}
-            aria-label="Estado das missões"
           >
-            <option value="">Todos os estados</option>
-            {[
-              "Inbox",
-              "A fazer",
-              "Em andamento",
-              "Bloqueada",
-              "Feita",
-              "Cancelada",
-            ].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Prazo
-          <select
-            value={deadlineFilter}
-            onChange={(e) => {
-              setDeadlineFilter(e.target.value);
-              setView("list");
-            }}
-            aria-label="Prazo das missões"
-          >
-            <option value="">Qualquer prazo</option>
-            <option value="today">Hoje</option>
-            <option value="overdue">Atrasadas em execução</option>
-            <option value="none">Sem prazo</option>
-          </select>
-        </label>
-        <label>
-          Duração
-          <select
-            value={durationFilter}
-            onChange={(e) => setDurationFilter(e.target.value)}
-            aria-label="Duração das missões"
-          >
-            <option value="">Qualquer duração</option>
-            {[25, 45, 90].map((m) => (
-              <option key={m} value={m}>
-                Até {m} min
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="text-button"
-          onClick={() => {
-            setQuery("");
-            setRank("Todos");
-            setProjectFilter("");
-            setStatusFilter("");
-            setDeadlineFilter("");
-            setDurationFilter("");
-          }}
-        >
-          Limpar filtros
-        </button>
-        <span role="status">
-          {filtered.length} de {workspace.missions.length} carregadas · duração
-          ausente: estimativa de 45 min
-        </span>
-      </section>
+            <span>Atrasadas</span>
+            <strong>{overdueCount}</strong>
+            <small>
+              {overdueCount
+                ? "precisam de decisão"
+                : "nenhuma pendência vencida"}
+            </small>
+          </button>
+          <button onClick={() => setView("board")}>
+            <span>Em aberto</span>
+            <strong>{active.length}</strong>
+            <small>{totalXp} XP possíveis</small>
+          </button>
+        </section>
 
+        <div className="mission-command-deck__controls">
+          <section className="mission-toolbar">
+            <div className="mission-search">
+              <Search size={15} />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                maxLength={200}
+                aria-label="Buscar missão"
+                placeholder="Buscar missão…"
+              />
+            </div>
+            <div
+              className="view-switcher"
+              aria-label="Visualização das missões"
+            >
+              <button
+                aria-pressed={view === "board"}
+                className={view === "board" ? "active" : ""}
+                onClick={() => setView("board")}
+              >
+                <LayoutGrid size={14} />
+                <span>Quadro</span>
+              </button>
+              <button
+                aria-pressed={view === "list"}
+                className={view === "list" ? "active" : ""}
+                onClick={() => setView("list")}
+              >
+                <List size={14} />
+                <span>Lista</span>
+              </button>
+              <button
+                aria-pressed={view === "focus"}
+                className={view === "focus" ? "active" : ""}
+                onClick={() => setView("focus")}
+              >
+                <Crosshair size={14} />
+                <span>Foco</span>
+              </button>
+            </div>
+          </section>
+
+          <details className="station-fold mission-refine">
+            <summary>
+              Filtros e ranks · {filtered.length} de {workspace.missions.length}
+              {[
+                projectFilter,
+                statusFilter,
+                deadlineFilter,
+                durationFilter,
+                rank !== "Todos",
+              ].some(Boolean)
+                ? " · filtro ativo"
+                : ""}
+            </summary>{" "}
+            <div
+              className="mission-rank-spectrum"
+              aria-label="Filtrar por rank"
+            >
+              <div>
+                <span className="eyebrow">Distribuição / recorte atual</span>
+                <button
+                  type="button"
+                  aria-pressed={rank === "Todos"}
+                  onClick={() => setRank("Todos")}
+                >
+                  Todos · {baseFiltered.length}
+                </button>
+              </div>
+              <div className="mission-rank-spectrum__bars">
+                {rankCounts.map(({ value, count }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={`Rank ${value}, ${count} missões`}
+                    aria-pressed={rank === value}
+                    onClick={() => setRank(value)}
+                  >
+                    <span>{count}</span>
+                    <i>
+                      <b
+                        style={{ height: (100 * count) / maxRankCount + "%" }}
+                      />
+                    </i>
+                    <strong>{value}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mission-potential">
+              <Zap size={14} />
+              <span>{totalXp} XP em aberto</span>
+            </div>
+            <section
+              className="execution-filters"
+              aria-label="Recorte das missões"
+            >
+              <label>
+                Projeto
+                <select
+                  value={projectFilter}
+                  onChange={(e) => setProjectFilter(e.target.value)}
+                  aria-label="Projeto das missões"
+                >
+                  <option value="">Todos os projetos</option>
+                  <option value="none">Sem projeto</option>
+                  {workspace.projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                  {projectFilter &&
+                    projectFilter !== "none" &&
+                    !workspace.projects.some((p) => p.id === projectFilter) && (
+                      <option value={projectFilter}>
+                        Projeto não carregado
+                      </option>
+                    )}
+                </select>
+              </label>
+              <label>
+                Estado
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setView("list");
+                  }}
+                  aria-label="Estado das missões"
+                >
+                  <option value="">Todos os estados</option>
+                  {[
+                    "Inbox",
+                    "A fazer",
+                    "Em andamento",
+                    "Bloqueada",
+                    "Feita",
+                    "Cancelada",
+                  ].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Prazo
+                <select
+                  value={deadlineFilter}
+                  onChange={(e) => {
+                    setDeadlineFilter(e.target.value);
+                    setView("list");
+                  }}
+                  aria-label="Prazo das missões"
+                >
+                  <option value="">Qualquer prazo</option>
+                  <option value="today">Hoje</option>
+                  <option value="overdue">Atrasadas em execução</option>
+                  <option value="none">Sem prazo</option>
+                </select>
+              </label>
+              <label>
+                Duração
+                <select
+                  value={durationFilter}
+                  onChange={(e) => setDurationFilter(e.target.value)}
+                  aria-label="Duração das missões"
+                >
+                  <option value="">Qualquer duração</option>
+                  {[25, 45, 90].map((m) => (
+                    <option key={m} value={m}>
+                      Até {m} min
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="text-button"
+                onClick={() => {
+                  setQuery("");
+                  setRank("Todos");
+                  setProjectFilter("");
+                  setStatusFilter("");
+                  setDeadlineFilter("");
+                  setDurationFilter("");
+                }}
+              >
+                Limpar filtros
+              </button>
+              <span role="status">
+                {filtered.length} de {workspace.missions.length} carregadas ·
+                duração ausente: estimativa de 45 min
+              </span>
+            </section>
+          </details>
+        </div>
+      </section>
+      <div className="mission-queue-heading">
+        <span className="eyebrow">Missões</span>
+        <h2>
+          {view === "board"
+            ? "Quadro de execução"
+            : view === "focus"
+              ? "Próxima operação"
+              : "Lista de missões"}
+        </h2>
       </div>
-      </section>
-      <div className="mission-queue-heading"><span className="eyebrow">Operações / fila ativa</span><h2>{view === "board" ? "Quadro de execução" : view === "focus" ? "Próxima operação" : "Registro de missões"}</h2></div>
       <section
         className={`mission-workspace ${selected ? "has-inspector" : ""}`}
       >

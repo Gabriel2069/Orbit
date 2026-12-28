@@ -1,3 +1,4 @@
+import { weekLayout } from "../lib/week-layout";
 import { OrbitWeekAtlas } from "../components/OrbitWeekAtlas";
 import { OrbitStationArt } from "../components/OrbitStationArt";
 import { StellarSpark } from "../components/CosmicEnvironment";
@@ -101,9 +102,22 @@ function freeWindows(date: Date, events: CalendarOccurrence[], now: Date) {
   const start = atLocal(date, "07:00");
   const end = atLocal(date, "22:00");
   const lower = iso(date) === iso(now) && now > start ? now : start;
-  return calendarCapacity(events, lower, end).windows.filter(window => window.minutes >= 25);
+  return calendarCapacity(events, lower, end).windows.filter(
+    (window) => window.minutes >= 25,
+  );
 }
 
+function placeTimeline(node: HTMLDivElement | null) {
+  if (!node) return;
+  const first = Array.from(
+    node.querySelectorAll<HTMLButtonElement>(".week-track button"),
+    (el) => el.offsetTop,
+  );
+  node.scrollTop = Math.max(
+    0,
+    (first.length ? Math.min(...first) : 7 * 44) - 18,
+  );
+}
 export function CalendarPage() {
   const { workspace, userId, refresh, completeMission, loading, error } =
     useNexus();
@@ -112,7 +126,7 @@ export function CalendarPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [completing, setCompleting] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(initialDate);
-  const [view, setView] = useState<"month" | "week">("month");
+  const [view, setView] = useState<"month" | "week">("week");
   const [cursor, setCursor] = useState(() => {
     const d = initialDate();
     return monthDate(d.getUTCFullYear(), d.getUTCMonth());
@@ -161,9 +175,19 @@ export function CalendarPage() {
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const date = shiftDate(weekStart, index);
     const events = occurrencesForDay(workspace.calendarCommitments, date);
-    const capacity = calendarCapacity(events, atLocal(date, "07:00"), atLocal(date, "22:00"));
+    const capacity = calendarCapacity(
+      events,
+      atLocal(date, "07:00"),
+      atLocal(date, "22:00"),
+    );
     const missions = missionsByDate.get(iso(date)) ?? [];
-    return { date, events, capacity, missions };
+    return {
+      date,
+      events,
+      capacity,
+      missions,
+      spans: weekLayout(atLocal(date, "00:00"), events.filter(isTimed)),
+    };
   });
   const upcomingCalendar = useMemo(
     () =>
@@ -174,14 +198,14 @@ export function CalendarPage() {
   );
   const selectedIsToday = iso(selectedDate) === iso(now);
 
-  function selectDay(date: Date) {
+  function selectDay(date: Date, inspect = true) {
     const next = civilDate(iso(date));
     setSelectedDate(next);
     setExpandedEvent(null);
     if (next.getUTCMonth() !== month || next.getUTCFullYear() !== year)
       setCursor(monthDate(next.getUTCFullYear(), next.getUTCMonth()));
     window.history.replaceState({}, "", `/calendario?date=${iso(next)}`);
-    if (window.matchMedia("(max-width:760px)").matches)
+    if (inspect && window.matchMedia("(max-width:1000px)").matches)
       window.setTimeout(
         () =>
           document.querySelector(".calendar-day-inspector")?.scrollIntoView({
@@ -195,12 +219,12 @@ export function CalendarPage() {
       );
   }
   function shiftSelected(days: number) {
-    selectDay(shiftDate(selectedDate, days));
+    selectDay(shiftDate(selectedDate, days), Math.abs(days) !== 7);
   }
   function goToday() {
     const today = civilDate(dateKey());
     setCursor(monthDate(today.getUTCFullYear(), today.getUTCMonth()));
-    selectDay(today);
+    selectDay(today, false);
   }
   function addForSelected() {
     emitUI("quickAdd", { type: "mission", dueDate: iso(selectedDate) });
@@ -262,21 +286,24 @@ export function CalendarPage() {
 
   return (
     <div className="page-stack calendar-page calendar-page--connected calendar-page--consultable">
-      <section className="orbital-heading orbit-station-heading" data-station="calendar">
-        <OrbitStationArt station="calendar"/>
+      <section
+        className="orbital-heading orbit-station-heading"
+        data-station="calendar"
+      >
+        <OrbitStationArt station="calendar" />
         <div>
           <span className="eyebrow">Seu tempo</span>
           <h1>
             Calendário
             <StellarSpark />
           </h1>
-          <p>
-            Compromissos, capacidade da semana, prazos e janelas livres.
-          </p>
+          <p>Compromissos, capacidade da semana, prazos e janelas livres.</p>
         </div>
         <button className="primary-button" onClick={addForSelected}>
           <CalendarPlus size={16} />
-          Missão em {selectedIsToday ? "hoje" : compactDate(selectedDate)}
+          {selectedIsToday
+            ? "Missão para hoje"
+            : "Missão para " + compactDate(selectedDate)}
         </button>
       </section>
       {actionError && (
@@ -286,212 +313,341 @@ export function CalendarPage() {
       )}
       <section className="calendar-layout calendar-layout--consultable">
         <div className="calendar-chart-column">
-        <OrbitWeekAtlas days={weekDays} selectedDate={selectedDate} onSelect={selectDay} onShift={shiftSelected}/>
-        <SurfaceCard className="calendar-card">
-          <div className="calendar-toolbar">
-            <strong>{view === "month" ? monthLabel : compactDate(weekStart) + " · " + compactDate(shiftDate(weekStart, 6))}</strong>
-            <div>
-              <button
-                aria-label={view === "month" ? "Mês anterior" : "Semana anterior"}
-                className="icon-button"
-                onClick={() => view === "month" ? setCursor(monthDate(year, month - 1)) : shiftSelected(-7)}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button className="text-button" onClick={goToday}>
-                Hoje
-              </button>
-              <button
-                aria-label={view === "month" ? "Próximo mês" : "Próxima semana"}
-                className="icon-button"
-                onClick={() => view === "month" ? setCursor(monthDate(year, month + 1)) : shiftSelected(7)}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-          <div className="view-switcher" aria-label="Visualização do calendário">
-            <button className={view === "month" ? "active" : ""} aria-pressed={view === "month"} onClick={() => setView("month")}>Mês</button>
-            <button className={view === "week" ? "active" : ""} aria-pressed={view === "week"} onClick={() => setView("week")}>Semana</button>
-          </div>
-          {view === "month" ? <>
-          <div className="calendar-weekdays">
-            {weekday.map((day) => (
-              <span key={day}>{day}</span>
-            ))}
-          </div>
-          <div className="calendar-grid">
-            {cells.map((date) => {
-              const key = iso(date);
-              const fixed = occurrencesForDay(
-                workspace.calendarCommitments,
-                date,
-              ).filter(
-                (event) => !["sleep", "recovery"].includes(event.category),
-              );
-              const missions = missionsByDate.get(key) ?? [];
-              const today = key === iso(now);
-              const selected = key === iso(selectedDate);
-              const muted = date.getUTCMonth() !== month;
-              const total = fixed.length + missions.length;
-              return (
+          <SurfaceCard className="calendar-card">
+            <div className="calendar-toolbar">
+              <strong>
+                {view === "month"
+                  ? monthLabel
+                  : compactDate(weekStart) +
+                    " · " +
+                    compactDate(shiftDate(weekStart, 6))}
+              </strong>
+              <div>
                 <button
-                  type="button"
-                  tabIndex={
-                    selected ||
-                    (!cells.some((cell) => iso(cell) === iso(selectedDate)) &&
-                      key === iso(cursor))
-                      ? 0
-                      : -1
+                  aria-label={
+                    view === "month" ? "Mês anterior" : "Semana anterior"
                   }
-                  id={`calendar-day-${key}`}
-                  aria-current={today ? "date" : undefined}
-                  aria-pressed={selected}
-                  aria-label={`${fullDate(date)} · ${total} itens`}
-                  className={`calendar-day calendar-day--button ${today ? "today" : ""} ${selected ? "selected" : ""} ${muted ? "muted" : ""}`}
-                  key={key}
-                  onClick={() => selectDay(date)}
-                  onKeyDown={(e) => {
-                    const offset =
-                      e.key === "ArrowLeft"
-                        ? -1
-                        : e.key === "ArrowRight"
-                          ? 1
-                          : e.key === "ArrowUp"
-                            ? -7
-                            : e.key === "ArrowDown"
-                              ? 7
-                              : e.key === "Home"
-                                ? -date.getUTCDay()
-                                : e.key === "End"
-                                  ? 6 - date.getUTCDay()
-                                  : null;
-                    if (offset === null) return;
-                    e.preventDefault();
-                    const next = shiftDate(date, offset);
-                    selectDay(next);
-                    requestAnimationFrame(() =>
-                      document
-                        .getElementById(`calendar-day-${iso(next)}`)
-                        ?.focus(),
-                    );
-                  }}
+                  className="icon-button"
+                  onClick={() =>
+                    view === "month"
+                      ? setCursor(monthDate(year, month - 1))
+                      : shiftSelected(-7)
+                  }
                 >
-                  <span className="calendar-number">{date.getUTCDate()}</span>
-                  <div className="calendar-events calendar-events--desktop">
-                    {fixed.slice(0, 2).map((event) => (
-                      <span
-                        key={event.id}
-                        className={`calendar-event calendar-event--${categoryTone[event.category] ?? "slate"} ${event.isOptional ? "is-optional" : ""}`}
-                      >
-                        {event.isOptional
-                          ? "se necessário · "
-                          : `${time(event.start)} `}
-                        {event.title}
-                      </span>
-                    ))}
-                    {missions.slice(0, 1).map((mission) => (
-                      <span
-                        key={mission.id}
-                        className={`calendar-event rank-${mission.rank.toLowerCase()}`}
-                      >
-                        {mission.title}
-                      </span>
-                    ))}
-                    {total >
-                      Math.min(fixed.length, 2) +
-                        Math.min(missions.length, 1) && (
-                      <small>
-                        +
-                        {total -
-                          Math.min(fixed.length, 2) -
-                          Math.min(missions.length, 1)}
-                      </small>
-                    )}
-                  </div>
-                  <div className="calendar-dots" aria-hidden="true">
-                    {fixed.slice(0, 4).map((event) => (
-                      <i
-                        className={`tone-bg-${categoryTone[event.category] ?? "slate"} ${event.isOptional ? "is-optional" : ""}`}
-                        key={event.id}
-                      />
-                    ))}
-                    {missions.slice(0, 2).map((mission) => (
-                      <i
-                        className={`rank-${mission.rank.toLowerCase()}`}
-                        key={mission.id}
-                      />
-                    ))}
-                  </div>
+                  <ChevronLeft size={16} />
                 </button>
-              );
-            })}
-          </div>
-          </> : (
-            <div className="calendar-week-overview">
-              <p className="panel-copy">Disponibilidade estimada entre 7h e 22h, com sono e recuperação registrados protegidos. Compromissos opcionais e eventos longos não bloqueiam automaticamente. Somente agenda NexOS carregada.</p>
-              <div className="free-window-list">
-                {weekDays.map(({date, events, capacity, missions}) => (
-                  <button key={iso(date)} className="free-window calendar-week-row" aria-pressed={iso(date) === iso(selectedDate)} aria-label={fullDate(date)} onClick={() => selectDay(date)}>
-                    <div>
-                      <strong>{compactDate(date)}</strong>
-                      <span>{events.length} compromissos · {missions.length} missões</span>
-                    </div>
-                    <div className="calendar-week-capacity">
-                      <div className="calendar-day-band" aria-hidden="true"><span style={{width: Math.min(100, capacity.busyMinutes / 900 * 100) + "%"}}/></div>
-                      <span>{Math.floor(capacity.freeMinutes / 60)}h {capacity.freeMinutes % 60}min sem bloqueio</span>
-                    </div>
-                  </button>
-                ))}
+                <button className="text-button" onClick={goToday}>
+                  Hoje
+                </button>
+                <button
+                  aria-label={
+                    view === "month" ? "Próximo mês" : "Próxima semana"
+                  }
+                  className="icon-button"
+                  onClick={() =>
+                    view === "month"
+                      ? setCursor(monthDate(year, month + 1))
+                      : shiftSelected(7)
+                  }
+                >
+                  <ChevronRight size={16} />
+                </button>
               </div>
             </div>
-          )}
-
-        </SurfaceCard>
-        <SurfaceCard
-          tone="green"
-          eyebrow="Espaço disponível"
-          title={windows.length ? "Janelas livres" : "Sem janela longa"}
-        >
-          <div className="free-window-list">
-            {windows.slice(0, 4).map((window, index) => {
-              const preset = focusPreset(window.minutes);
-              const current =
-                selectedIsToday &&
-                index === 0 &&
-                window.start <= now &&
-                window.end > now;
-              return (
-                <div
-                  className="free-window"
-                  key={`${window.start.toISOString()}-${window.end.toISOString()}`}
-                >
-                  <div>
-                    <strong>
-                      {time(window.start)}–{time(window.end)}
-                    </strong>
-                    <span>{window.minutes} min livres</span>
-                  </div>
-                  {current && (
-                    <button
-                      className="secondary-button"
-                      onClick={() => navigate(`/foco?minutes=${preset}`)}
-                    >
-                      <Focus size={14} />
-                      Foco {preset}
-                    </button>
-                  )}
+            <div
+              className="view-switcher"
+              aria-label="Visualização do calendário"
+            >
+              <button
+                className={view === "month" ? "active" : ""}
+                aria-pressed={view === "month"}
+                onClick={() => setView("month")}
+              >
+                Mês
+              </button>
+              <button
+                className={view === "week" ? "active" : ""}
+                aria-pressed={view === "week"}
+                onClick={() => setView("week")}
+              >
+                Semana
+              </button>
+            </div>
+            {view === "month" ? (
+              <>
+                <div className="calendar-weekdays">
+                  {weekday.map((day) => (
+                    <span key={day}>{day}</span>
+                  ))}
                 </div>
-              );
-            })}
-            {!windows.length && (
-              <p className="panel-copy">
-                Entre 7h e 22h não há um intervalo livre de pelo menos 25
-                minutos neste dia.
-              </p>
+                <div className="calendar-grid">
+                  {cells.map((date) => {
+                    const key = iso(date);
+                    const fixed = occurrencesForDay(
+                      workspace.calendarCommitments,
+                      date,
+                    ).filter(
+                      (event) =>
+                        !["sleep", "recovery"].includes(event.category),
+                    );
+                    const missions = missionsByDate.get(key) ?? [];
+                    const today = key === iso(now);
+                    const selected = key === iso(selectedDate);
+                    const muted = date.getUTCMonth() !== month;
+                    const total = fixed.length + missions.length;
+                    return (
+                      <button
+                        type="button"
+                        tabIndex={
+                          selected ||
+                          (!cells.some(
+                            (cell) => iso(cell) === iso(selectedDate),
+                          ) &&
+                            key === iso(cursor))
+                            ? 0
+                            : -1
+                        }
+                        id={`calendar-day-${key}`}
+                        aria-current={today ? "date" : undefined}
+                        aria-pressed={selected}
+                        aria-label={`${fullDate(date)} · ${total} itens`}
+                        className={`calendar-day calendar-day--button ${today ? "today" : ""} ${selected ? "selected" : ""} ${muted ? "muted" : ""}`}
+                        key={key}
+                        onClick={() => selectDay(date)}
+                        onKeyDown={(e) => {
+                          const offset =
+                            e.key === "ArrowLeft"
+                              ? -1
+                              : e.key === "ArrowRight"
+                                ? 1
+                                : e.key === "ArrowUp"
+                                  ? -7
+                                  : e.key === "ArrowDown"
+                                    ? 7
+                                    : e.key === "Home"
+                                      ? -date.getUTCDay()
+                                      : e.key === "End"
+                                        ? 6 - date.getUTCDay()
+                                        : null;
+                          if (offset === null) return;
+                          e.preventDefault();
+                          const next = shiftDate(date, offset);
+                          selectDay(next);
+                          requestAnimationFrame(() =>
+                            document
+                              .getElementById(`calendar-day-${iso(next)}`)
+                              ?.focus(),
+                          );
+                        }}
+                      >
+                        <span className="calendar-number">
+                          {date.getUTCDate()}
+                        </span>
+                        <div className="calendar-events calendar-events--desktop">
+                          {fixed.slice(0, 2).map((event) => (
+                            <span
+                              key={event.id}
+                              className={`calendar-event calendar-event--${categoryTone[event.category] ?? "slate"} ${event.isOptional ? "is-optional" : ""}`}
+                            >
+                              {event.isOptional
+                                ? "se necessário · "
+                                : `${time(event.start)} `}
+                              {event.title}
+                            </span>
+                          ))}
+                          {missions.slice(0, 1).map((mission) => (
+                            <span
+                              key={mission.id}
+                              className={`calendar-event rank-${mission.rank.toLowerCase()}`}
+                            >
+                              {mission.title}
+                            </span>
+                          ))}
+                          {total >
+                            Math.min(fixed.length, 2) +
+                              Math.min(missions.length, 1) && (
+                            <small>
+                              +
+                              {total -
+                                Math.min(fixed.length, 2) -
+                                Math.min(missions.length, 1)}
+                            </small>
+                          )}
+                        </div>
+                        <div className="calendar-dots" aria-hidden="true">
+                          {fixed.slice(0, 4).map((event) => (
+                            <i
+                              className={`tone-bg-${categoryTone[event.category] ?? "slate"} ${event.isOptional ? "is-optional" : ""}`}
+                              key={event.id}
+                            />
+                          ))}
+                          {missions.slice(0, 2).map((mission) => (
+                            <i
+                              className={`rank-${mission.rank.toLowerCase()}`}
+                              key={mission.id}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="week-planner">
+                <div className="week-days">
+                  {weekDays.map(({ date, events, missions, capacity }) => (
+                    <button
+                      key={iso(date)}
+                      aria-label={
+                        fullDate(date) +
+                        ", " +
+                        events.length +
+                        " compromissos e " +
+                        missions.length +
+                        " prazos"
+                      }
+                      aria-pressed={iso(date) === iso(selectedDate)}
+                      onClick={() => selectDay(date)}
+                    >
+                      <span>{weekday[date.getUTCDay()]}</span>
+                      <b>{date.getUTCDate()}</b>
+                      <small>
+                        {Math.floor(capacity.freeMinutes / 60)}h
+                        {capacity.freeMinutes % 60 || ""}
+                      </small>
+                      <i data-planned={events.length + missions.length > 0} />
+                    </button>
+                  ))}
+                </div>
+                <small>
+                  O ponto indica um compromisso ou prazo. Tempo livre calculado
+                  das 7h às 22h.
+                </small>
+                {weekDays.some((d) => d.spans.length) ? (
+                  <div
+                    key={iso(weekStart)}
+                    ref={placeTimeline}
+                    className="week-timeline"
+                    role="region"
+                    tabIndex={0}
+                    aria-label="Horários da semana"
+                  >
+                    <div className="week-hours">
+                      {Array.from({ length: 24 }, (_, i) => (
+                        <span key={i}>{String(i).padStart(2, "0")}h</span>
+                      ))}
+                    </div>
+                    {weekDays.map(({ date, spans }) => (
+                      <div
+                        className="week-track"
+                        key={iso(date)}
+                        data-selected={iso(date) === iso(selectedDate)}
+                      >
+                        {spans.map(({ event, from, to, lane, lanes }) => (
+                          <button
+                            key={event.id}
+                            title={
+                              event.title +
+                              " · " +
+                              time(event.start) +
+                              " a " +
+                              time(event.end)
+                            }
+                            aria-label={
+                              fullDate(date) +
+                              ", " +
+                              event.title +
+                              ", " +
+                              time(event.start) +
+                              " a " +
+                              time(event.end)
+                            }
+                            data-optional={event.isOptional}
+                            style={{
+                              top: from / 14.4 + "%",
+                              height: (to - from) / 14.4 + "%",
+                              left: (100 * lane) / lanes + "%",
+                              width: 100 / lanes + "%",
+                            }}
+                            onClick={() => {
+                              selectDay(date);
+                              setExpandedEvent(event.id);
+                            }}
+                          >
+                            <span>{time(event.start)}</span>
+                            {event.title}
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="panel-copy">
+                    Nenhum compromisso com horário nesta semana.
+                  </p>
+                )}
+                <button
+                  className="text-button week-selected"
+                  onClick={() => selectDay(selectedDate)}
+                >
+                  Ver {compactDate(selectedDate)} · {selectedEvents.length}{" "}
+                  compromissos · {selectedMissions.length} prazos{" "}
+                  <ArrowRight size={14} />
+                </button>
+              </div>
             )}
-          </div>
-        </SurfaceCard>
+          </SurfaceCard>
+          <OrbitWeekAtlas
+            days={weekDays}
+            selectedDate={selectedDate}
+            onSelect={selectDay}
+            onShift={shiftSelected}
+          />
+          <SurfaceCard
+            tone="green"
+            eyebrow="Espaço disponível"
+            title={windows.length ? "Janelas livres" : "Sem janela longa"}
+          >
+            <div className="free-window-list">
+              {windows.slice(0, 4).map((window, index) => {
+                const preset = focusPreset(window.minutes);
+                const current =
+                  selectedIsToday &&
+                  index === 0 &&
+                  window.start <= now &&
+                  window.end > now;
+                return (
+                  <div
+                    className="free-window"
+                    key={`${window.start.toISOString()}-${window.end.toISOString()}`}
+                  >
+                    <div>
+                      <strong>
+                        {time(window.start)}–{time(window.end)}
+                      </strong>
+                      <span>{window.minutes} min livres</span>
+                    </div>
+                    {current && (
+                      <button
+                        className="secondary-button"
+                        onClick={() => navigate(`/foco?minutes=${preset}`)}
+                      >
+                        <Focus size={14} />
+                        Foco {preset}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {!windows.length && (
+                <p className="panel-copy">
+                  Entre 7h e 22h não há um intervalo livre de pelo menos 25
+                  minutos neste dia.
+                </p>
+              )}
+            </div>
+          </SurfaceCard>
         </div>
         <aside className="calendar-agenda calendar-day-inspector">
           <SurfaceCard tone="blue" className="day-inspector-card">
@@ -517,7 +673,18 @@ export function CalendarPage() {
                 </button>
               </div>
             </div>
-            <div className="calendar-day-band" aria-label={`${Math.round(busyMinutes)} minutos ocupados no dia`}><span style={{width: Math.max(0,Math.min(100,busyMinutes/1440*100))+"%"}}/></div>
+            <div
+              className="calendar-day-band"
+              aria-label={`${Math.round(busyMinutes)} minutos ocupados no dia`}
+            >
+              <span
+                style={{
+                  width:
+                    Math.max(0, Math.min(100, (busyMinutes / 1440) * 100)) +
+                    "%",
+                }}
+              />
+            </div>
             <div className="day-inspector__metrics">
               <span>
                 <strong>

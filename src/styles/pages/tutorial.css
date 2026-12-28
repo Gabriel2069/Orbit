@@ -226,3 +226,9 @@
 
 .flight-manual>.surface-card{border-radius:12px;}
 .flight-manual .tutorial-step__icon{border-radius:6px;}
+
+.tutorial-page .flight-manual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}

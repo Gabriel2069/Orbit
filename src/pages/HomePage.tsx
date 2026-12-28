@@ -1,605 +1,570 @@
-import { destinations, useNavigation } from "../context/NavigationContext";
-import { entityPath } from "../lib/navigation-state";
-import { emitUI } from "../lib/ui-events";
-import { StellarSpark } from "../components/CosmicEnvironment";
-import { CosmicTexture } from "../components/CosmicEnvironment";
+import { executionCandidates } from "../lib/execution-plan";
 import {
+  ArrowUpRight,
   ArrowRight,
-  Compass,
-  Plus,
-  Search,
-  BriefcaseBusiness,
-  ListChecks,
-  Inbox,
-  CalendarClock,
   CalendarDays,
   Check,
+  ChevronRight,
+  Circle,
   Clock3,
-  Coins,
-  GraduationCap,
-  Moon,
-  Orbit,
-  Sparkles,
-  Trophy,
+  Focus,
+  Inbox,
+  ListChecks,
+  Mountain,
+  Play,
+  Plus,
+  Repeat2,
+  SunMedium,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { SurfaceCard } from "../components/SurfaceCard";
-import { PageLoading } from "../components/PageLoading";
-import { WorkspaceFeedback } from "../components/WorkspaceFeedback";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DayCompass } from "../components/DayCompass";
 import { OrbitDayMap } from "../components/OrbitDayMap";
+import { PageLoading } from "../components/PageLoading";
+import { WorkspaceFeedback } from "../components/WorkspaceFeedback";
+import { destinations, useNavigation } from "../context/NavigationContext";
 import { useNexus } from "../context/NexusContext";
-import { dateKey } from "../lib/dates";
+import { APP_TIMEZONE, civilDate, dateKey, shiftDate } from "../lib/dates";
+import { entityPath } from "../lib/navigation-state";
 import { navigate } from "../lib/router";
-import {
-  formatOccurrenceTime,
-  getRoutineContext,
-} from "../lib/routine-context";
-const dayLabel = (date: Date) =>
-  new Intl.DateTimeFormat("pt-BR", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    timeZone: "America/Sao_Paulo",
-  }).format(date);
-const timeLabel = (date: Date) =>
-  new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  }).format(date);
-const categoryLabel: Record<string, string> = {
-  school: "Escola",
-  class: "Aula",
-  study: "Estudo",
-  exam: "Prova",
-  health: "Saúde",
-  recovery: "Pausa",
-  sleep: "Sono",
-};
+import { getRoutineContext, occurrencesForDay } from "../lib/routine-context";
+import { emitUI } from "../lib/ui-events";
+
+const format = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("pt-BR", { ...options, timeZone: APP_TIMEZONE })
+    .format;
+const longDate = format({ weekday: "long", day: "numeric", month: "long" });
+const shortDate = format({ day: "numeric", month: "short" });
+const clock = format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const days = ["D", "S", "T", "Q", "Q", "S", "S"];
+const priority = { Crítica: 0, Alta: 1, Média: 2, Baixa: 3 };
+
 export function HomePage() {
-  const { workspace, loading, error, refresh } = useNexus();
+  const {
+    workspace,
+    loading,
+    error,
+    refresh,
+    completeMission,
+    setRoutineItem,
+  } = useNexus();
   const { pinned, recent } = useNavigation();
   const [now, setNow] = useState(() => new Date());
+  const [dayOffset, chooseDay] = useState(0);
+  const [filter, setFilter] = useState<"open" | "due">("open");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [failure, setFailure] = useState("");
+  const [notice, setNotice] = useState("");
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
+    if (!notice) return;
+    const id = window.setTimeout(() => setNotice(""), 3500);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const timer = window.setInterval(tick, 30000);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
   }, []);
   const context = useMemo(
     () => getRoutineContext(workspace, now),
     [workspace, now],
   );
-  const todayKey = dateKey(now);
-  const todayFocus = workspace.focusSessions
-    .filter(
-      (session) =>
-        session.status === "completed" &&
-        dateKey(new Date(session.started_at)) === todayKey,
-    )
-    .reduce((sum, session) => sum + (session.actual_minutes ?? 0), 0);
-  const checkinDone = workspace.checkin?.checkin_date === todayKey;
-  const routineItems = workspace.routines.flatMap(
-    (routine) => routine.routine_items ?? [],
+  const today = dateKey(now),
+    base = civilDate(today),
+    weekday = base.getUTCDay();
+  const agendaKey = dateKey(shiftDate(base, dayOffset));
+  const week = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const date = shiftDate(civilDate(today), index),
+          key = dateKey(date);
+        const events = occurrencesForDay(workspace.calendarCommitments, date);
+        const due = workspace.missions.filter(
+          (m) =>
+            m.due_at &&
+            dateKey(new Date(m.due_at)) === key &&
+            ["A fazer", "Em andamento", "Bloqueada"].includes(m.status),
+        );
+        return { date, key, events, due };
+      }),
+    [today, workspace],
   );
-  const completedIds = new Set(
-    workspace.routineCompletions
-      .filter((item) => item.completion_date === dateKey())
-      .map((item) => item.routine_item_id),
+  const agenda = week[dayOffset];
+  const focus = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const day = shiftDate(civilDate(today), i - 6),
+          key = dateKey(day);
+        const minutes = workspace.focusSessions.reduce(
+          (sum, s) =>
+            s.status === "completed" && dateKey(new Date(s.started_at)) === key
+              ? sum + (s.actual_minutes ?? 0)
+              : sum,
+          0,
+        );
+        return { day, minutes };
+      }),
+    [today, workspace.focusSessions],
   );
-  const eveningDone = routineItems
-    .filter((item) => /fechar|vitória|amanhã/i.test(item.title))
-    .some((item) => completedIds.has(item.id));
-  const focusPath = context.suggestion.actionPath?.startsWith("/foco")
-    ? context.suggestion.actionPath
-    : "/foco";
-  const timedToday = context.today.filter(
-    (event) =>
-      !event.isOptional &&
-      !["sleep", "recovery"].includes(event.category) &&
-      event.end.getTime() - event.start.getTime() < 20 * 60 * 60_000,
+  const peak = Math.max(1, ...focus.map((d) => d.minutes));
+  const open = executionCandidates(workspace).sort(
+    (a, b) =>
+      (a.due_at ? Date.parse(a.due_at) : Infinity) -
+        (b.due_at ? Date.parse(b.due_at) : Infinity) ||
+      priority[a.priority] - priority[b.priority],
   );
-  const hour = Number(
-    new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      hourCycle: "h23",
-      timeZone: "America/Sao_Paulo",
-    }).format(now),
-  );
-  const greeting =
-    hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-  const openMissions = workspace.missions.filter((m) =>
-    ["A fazer", "Em andamento"].includes(m.status),
-  );
-  const projects = workspace.projects
-    .filter((p) => p.status === "Ativo")
-    .slice(0, 3);
+  const queue =
+    filter === "open"
+      ? open
+      : open.filter((m) => m.due_at && dateKey(new Date(m.due_at)) <= today);
   const inboxCount = workspace.missions.filter(
     (m) => m.status === "Inbox",
   ).length;
+  const habits = workspace.routines
+    .filter(
+      (r) =>
+        r.is_active &&
+        (!r.days_of_week.length || r.days_of_week.includes(weekday)),
+    )
+    .flatMap((r) => r.routine_items ?? []);
+  const done = new Set(
+    workspace.routineCompletions
+      .filter((c) => c.completion_date === today)
+      .map((c) => c.routine_item_id),
+  );
+  const count = habits.filter((h) => done.has(h.id)).length;
+  const projects = workspace.projects.filter((p) => p.status === "Ativo");
+  const hour = Number(clock(now).slice(0, 2));
+  const name = workspace.profile?.display_name?.trim().split(/\s+/)[0];
+  const suggestion = context.suggestion;
+  const links = [...new Set([...pinned, ...recent])].filter((p) => p !== "/");
+  async function save(action: () => Promise<unknown>, message: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setFailure("");
+    setNotice("");
+    try {
+      await action();
+      setNotice(message);
+    } catch (e) {
+      setFailure(
+        e instanceof Error ? e.message : "Falha ao salvar. Tente novamente.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
   if (loading) return <PageLoading />;
-  if (error)
-    return (
-      <div className="page-stack now-page">
-        <WorkspaceFeedback error={error} retry={refresh} />
-      </div>
-    );
+  if (error) return <WorkspaceFeedback error={error} retry={refresh} />;
   return (
-    <div className="page-stack now-page">
-      <header className="now-heading">
+    <div className="page-stack daily-page">
+      <header className="daily-heading">
         <div>
-          <span className="eyebrow orbit-home-kicker"><Orbit size={14}/> Centro de comando</span>
+          <time dateTime={today}>{longDate(now)}</time>
           <h1>
-            <StellarSpark />
-            {greeting}
-            {workspace.profile?.display_name
-              ? `, ${workspace.profile.display_name}`
-              : "."}
+            {hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}
+            {name ? ", " + name : ""}.
           </h1>
         </div>
-        <div className="now-heading__time">
-          <time dateTime={now.toISOString()}>{timeLabel(now)}</time>
-          <span>{dayLabel(now)}</span>
-        </div>
-      </header>
-      <div className="observatory-scene">
-      <div className="observatory-scene__main">
-      <section
-        className={`now-stage now-stage--${context.suggestion.kind}`}
-        aria-labelledby="now-next-title"
-      >
-        <CosmicTexture />
-        <div className="now-stage__main">
-          <div className="now-stage__copy">
-            <span className="eyebrow">
-              {context.current
-                ? "Em andamento"
-                : context.suggestion.optional
-                  ? "Espaço para você"
-                  : "Seu próximo passo"}
-            </span>
-            <h2 id="now-next-title">{context.suggestion.title}</h2>
-            <p>{context.suggestion.detail}</p>
-            <div className="now-stage__meta">
-              {!context.current && context.freeMinutes > 0 && (
-                <span>
-                  <Clock3 size={14} />
-                  {context.freeMinutes} min até o próximo limite
-                </span>
-              )}
-              {context.current && (
-                <span>
-                  <Clock3 size={14} />
-                  {formatOccurrenceTime(context.current)}
-                </span>
-              )}
-              {context.next && (
-                <span>
-                  <CalendarClock size={14} />
-                  {context.next.title} · {timeLabel(context.next.start)}
-                </span>
-              )}
-            </div>
-            {context.suggestion.actionPath ? (
-              <button
-                className="primary-button now-stage__action"
-                onClick={() => navigate(context.suggestion.actionPath!)}
-              >
-                {context.suggestion.actionLabel ?? "Abrir"}
-                <ArrowRight size={16} />
-              </button>
-            ) : (
-              <button
-                className="secondary-button now-stage__action"
-                onClick={() =>
-                  navigate(context.current ? "/calendario" : "/hoje")
-                }
-              >
-                {context.current ? "Ver compromisso" : "Ver meu dia"}
-                <ArrowRight size={16} />
-              </button>
-            )}
-          </div>
-          <div className="observatory-lens"><div className="orbit-dial-cradle"><svg className="orbit-dial-base" viewBox="0 0 320 320" aria-hidden="true"><ellipse cx="160" cy="244" rx="148" ry="35" fill="none" stroke="currentColor" strokeOpacity=".17"/><ellipse cx="160" cy="244" rx="128" ry="24" fill="none" stroke="currentColor" strokeOpacity=".24"/></svg><DayCompass now={now} events={timedToday} /></div><button className="observatory-lens__caption orbit-dial-link" onClick={()=>navigate("/calendario")}><span>Agenda de 24 horas</span><strong>Consultar agenda <ArrowRight size={12}/></strong></button></div>
-        </div>
-        <footer className="now-stage__footer">
-          <span>
-            <Orbit size={14} />
-            {context.load === "cheio"
-              ? "Agenda cheia"
-              : context.load === "leve"
-                ? "Há espaço na agenda"
-                : "Agenda de hoje"}
-          </span>
-          <span>
-            {workspace.journey
-              ? `${workspace.journey.xp_earned} XP registrados hoje`
-              : "Progresso do dia indisponível"}
-          </span>
-        </footer>
-      </section>
-      <OrbitDayMap now={now} events={timedToday} />
-      <section className="observatory-readout orbit-command-deck" aria-label="Resumo dos dados carregados">
-        <div className="orbit-command-deck__heading"><h2>Operações de hoje</h2><button className="text-button" onClick={()=>navigate("/hoje")}>Planejar dia <ArrowRight size={14}/></button></div>
-        <div className="orbit-command-deck__modules">
-          <button className="orbit-readout-module" data-tone="blue" onClick={()=>navigate("/missoes")}><span className="orbit-readout-glyph"><ListChecks size={23} strokeWidth={1.6}/></span><strong>{openMissions.length}</strong><span>Missões abertas</span><small>{openMissions.length ? "Ver fila de execução" : "Nenhuma pendente"}</small><ArrowRight className="orbit-readout-arrow" size={14}/></button>
-          <button className="orbit-readout-module" data-tone="amber" onClick={()=>navigate("/inbox")}><span className="orbit-readout-glyph"><Inbox size={23} strokeWidth={1.6}/></span><strong>{inboxCount}</strong><span>Para decidir</span><small>{inboxCount ? "Organizar entradas" : "Inbox em dia"}</small><ArrowRight className="orbit-readout-arrow" size={14}/></button>
-          <button className="orbit-readout-module" data-tone="violet" onClick={()=>navigate("/foco")}><span className="orbit-readout-glyph"><Clock3 size={23} strokeWidth={1.6}/></span><strong>{todayFocus}<small> min</small></strong><span>Foco hoje</span><small>Abrir concentração</small><ArrowRight className="orbit-readout-arrow" size={14}/></button>
-        </div>
-      </section>
-      <SurfaceCard
-        className="now-essentials"
-        title="Ritual diário"
-        eyebrow="Ritmo pessoal"
-      >
-        <div className="essential-loop">
+        <div>
           <button
-            className={checkinDone ? "done" : ""}
-            onClick={() => navigate("/hoje")}
-          >
-            <span>
-              {checkinDone ? <Check size={16} /> : <Sparkles size={16} />}
-            </span>
-            <div>
-              <strong>Como você está?</strong>
-              <small>
-                {checkinDone
-                  ? "check-in registrado hoje"
-                  : "energia e humor, em um instante"}
-              </small>
-            </div>
-            <ArrowRight size={14} />
-          </button>
-          <button
-            className={todayFocus > 0 ? "done" : ""}
-            onClick={() => navigate(focusPath)}
-          >
-            <span>
-              {todayFocus > 0 ? <Check size={16} /> : <Orbit size={16} />}
-            </span>
-            <div>
-              <strong>Um bloco que importa</strong>
-              <small>
-                {todayFocus > 0
-                  ? `${todayFocus} min registrados hoje`
-                  : "quando houver espaço de verdade"}
-              </small>
-            </div>
-            <ArrowRight size={14} />
-          </button>
-          <button
-            className={eveningDone ? "done" : ""}
-            onClick={() => navigate("/rotinas")}
-          >
-            <span>
-              {eveningDone ? <Check size={16} /> : <Moon size={16} />}
-            </span>
-            <div>
-              <strong>Fechar o dia</strong>
-              <small>guardar o que ficou e desacelerar</small>
-            </div>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-      </SurfaceCard>
-      </div>
-      <aside className="observatory-scene__trajectory">
-      <section className="now-support-grid">
-        <SurfaceCard
-          tone="blue"
-          className="now-agenda"
-          eyebrow="Trajetória do dia"
-          title="Próximos compromissos"
-          action={
-            <button
-              className="text-button"
-              onClick={() => navigate("/calendario")}
-              aria-label="Abrir Calendário"
-            >
-              <CalendarDays size={17} />
-            </button>
-          }
-        >
-          <div className="day-route">
-            {timedToday.map((event) => {
-              const current = event.start <= now && event.end > now,
-                past = event.end <= now;
-              return (
-                <div
-                  className={`day-route__item ${current ? "is-current" : ""} ${past ? "is-past" : ""}`}
-                  key={event.id}
-                >
-                  <div className="day-route__time">
-                    <strong>{timeLabel(event.start)}</strong>
-                    <small>{timeLabel(event.end)}</small>
-                  </div>
-                  <span className="day-route__dot" aria-hidden="true" />
-                  <div className="day-route__copy">
-                    <span>
-                      {categoryLabel[event.category] ?? event.category}
-                      {current ? " · agora" : past ? " · encerrado" : ""}
-                    </span>
-                    <strong>{event.title}</strong>
-                  </div>
-                </div>
-              );
-            })}
-            {!timedToday.length && (
-              <div className="now-empty">
-                <Orbit size={26} aria-hidden="true" />
-                <strong>Seu dia tem espaço.</strong>
-                <p>Nenhum compromisso fixo registrado para hoje.</p>
-                <button
-                  className="secondary-button"
-                  onClick={() => navigate("/calendario")}
-                >
-                  Abrir agenda
-                </button>
-              </div>
-            )}
-          </div>
-        </SurfaceCard>
-      </section>
-      </aside>
-      </div>
-      <div className="observatory-section-title"><h2>Em andamento</h2><span>Missões e projetos</span></div>
-      <section className="now-workbench" aria-label="Trabalho em andamento">
-        <SurfaceCard
-          tone="rose"
-          eyebrow="Execução"
-          title="Missões abertas"
-          action={
-            <button
-              className="text-button"
-              onClick={() => navigate("/missoes")}
-            >
-              Ver todas <ArrowRight size={14} />
-            </button>
-          }
-        >
-          <div className="now-work-list">
-            {openMissions.slice(0, 3).map((m) => (
-              <button
-                key={m.id}
-                onClick={() => navigate(entityPath("mission", m.id))}
-              >
-                <ListChecks size={18} />
-                <span>
-                  <strong>{m.title}</strong>
-                  <small>
-                    {m.priority} · {m.duration_minutes ?? 45} min
-                  </small>
-                </span>
-                <ArrowRight size={14} />
-              </button>
-            ))}
-          </div>
-          {!openMissions.length && (
-            <p className="panel-copy">
-              Nenhuma missão aberta nos dados carregados. Crie uma quando houver
-              algo concreto para fazer.
-            </p>
-          )}
-        </SurfaceCard>
-        <SurfaceCard
-          tone="violet"
-          eyebrow="Direção"
-          title="Projetos em movimento"
-          action={
-            <button
-              className="text-button"
-              onClick={() => navigate("/projetos")}
-            >
-              Ver todos <ArrowRight size={14} />
-            </button>
-          }
-        >
-          <div className="now-work-list">
-            {projects.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => navigate(entityPath("project", p.id))}
-              >
-                <span className="orbit-project-mini-ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="var(--hairline)" strokeWidth="2"/><circle cx="22" cy="22" r="18" fill="none" stroke="var(--blue)" strokeWidth="2.5" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,p.progress))} 100`} transform="rotate(-90 22 22)" strokeLinecap="round"/></svg><BriefcaseBusiness size={15}/></span>
-                <span>
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.next_action || "Definir a próxima ação"}
-                  </small>
-                </span>
-                <span className="orbit-project-mini-progress">{p.progress}%</span>
-                <ArrowRight size={14} />
-              </button>
-            ))}
-          </div>
-          {!projects.length && (
-            <p className="panel-copy">
-              Nenhum projeto ativo nos dados carregados.
-            </p>
-          )}
-        </SurfaceCard>
-      </section>
-      <div className="observatory-section-title"><h2>Seu espaço</h2><span>Áreas fixadas e recentes</span></div>
-      <section className="now-launchpad" aria-label="Acessos e continuidade">
-        <SurfaceCard
-          tone="cyan"
-          className="now-shortcuts"
-          eyebrow="Seu espaço"
-          title="Áreas favoritas"
-          action={
-            <button className="text-button" onClick={() => emitUI("command")}>
-              <Compass size={16} />
-              Explorar tudo
-            </button>
-          }
-        >
-          <div className="now-shortcut-grid">
-            {pinned
-              .filter((p) => p !== "/")
-              .map((path) => {
-                const d = destinations.find((d) => d.path === path)!;
-                const Icon = d.icon;
-                return (
-                  <button key={path} onClick={() => navigate(path)}>
-                    <span className={`tone-${d.tone}`}>
-                      <Icon size={22} />
-                    </span>
-                    <strong>{d.label}</strong>
-                    <small>{d.group}</small>
-                    <ArrowRight size={14} />
-                  </button>
-                );
-              })}
-          </div>
-          {!pinned.length && (
-            <p className="panel-copy">
-              Fixe as áreas que você mais usa em Explorar.
-            </p>
-          )}
-          <div className="now-launchpad-actions">
-            <button
-              className="secondary-button"
-              onClick={() => emitUI("quickAdd", { type: "inbox" })}
-            >
-              <Plus size={16} />
-              Capturar ideia
-            </button>
-            <button
-              className="secondary-button"
-              onClick={() => emitUI("command")}
-            >
-              <Search size={16} />
-              Encontrar item
-            </button>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard
-          tone="violet"
-          className="now-resume"
-          eyebrow="Continuidade"
-          title="Continue de onde parou"
-        >
-          <div className="now-resume-list">
-            {recent
-              .filter((path) => path !== "/")
-              .slice(0, 2)
-              .map((path) => {
-                const d = destinations.find((d) => d.path === path)!;
-                const Icon = d.icon;
-                return (
-                  <button key={path} onClick={() => navigate(path)}>
-                    <Icon size={19} />
-                    <span>
-                      <strong>{d.label}</strong>
-                      <small>Área visitada recentemente</small>
-                    </span>
-                    <ArrowRight size={15} />
-                  </button>
-                );
-              })}
-          </div>
-          {!recent.length && (
-            <p className="panel-copy">
-              As áreas que você visitar aparecem aqui para facilitar a volta.
-            </p>
-          )}
-          <button
-            className="now-inbox-signal"
+            aria-label={"Caixa de entrada · " + inboxCount}
+            title="Caixa de entrada"
             onClick={() => navigate("/inbox")}
           >
-            <Inbox size={19} />
-            <span>
-              <strong>
-                {inboxCount
-                  ? `${inboxCount} ${inboxCount === 1 ? "entrada para decidir" : "entradas para decidir"}`
-                  : "Caixa de entrada organizada"}
-              </strong>
-              <small>
-                {inboxCount
-                  ? "Dê um destino quando houver espaço."
-                  : "Capture quando algo novo surgir."}
-              </small>
-            </span>
-            <ArrowRight size={15} />
+            <Inbox size={17} />
+            Entrada <b>{inboxCount}</b>
           </button>
-        </SurfaceCard>
-      </section>
-      <section className="now-bottom-grid">
-        <SurfaceCard
-          eyebrow="Depois"
-          title={context.later?.title ?? "O próximo passo pode esperar"}
-        >
-          <p className="panel-copy">
-            {context.later?.detail ??
-              "Volte quando este momento terminar. O Orbit organiza o que vem depois."}
-          </p>
-        </SurfaceCard>
-        <SurfaceCard
-          tone="amber"
-          eyebrow="No horizonte"
-          title={context.nextExam?.title ?? "Sem prova à vista"}
-        >
-          <div className="exam-glance">
-            <GraduationCap size={22} />
-            <div>
-              {context.nextExam ? (
-                <>
-                  <strong>
-                    {context.daysToExam === 0
-                      ? "Hoje"
-                      : context.daysToExam === 1
-                        ? "Amanhã"
-                        : `em ${context.daysToExam} dias`}
-                  </strong>
-                  <span>{dayLabel(context.nextExam.start)}</span>
-                </>
-              ) : (
-                <>
-                  <strong>A agenda está tranquila.</strong>
-                  <span>Nenhuma prova futura registrada.</span>
-                </>
-              )}
-            </div>
-          </div>
-          {context.nextExam && (
+          <button
+            aria-label="Check-in pessoal"
+            title="Check-in pessoal"
+            onClick={() => navigate("/hoje?view=checkin")}
+          >
+            <SunMedium size={17} />
+            {workspace.checkin?.checkin_date === today ? "Meu dia" : "Check-in"}
+          </button>
+        </div>
+      </header>
+      {failure && (
+        <p role="alert" className="orbital-action-error">
+          {failure}
+        </p>
+      )}
+      <div className="observatory-scene daily-grid">
+        <section className="daily-tile daily-now">
+          <div>
+            <small>{context.current ? "Em andamento" : "Agora"}</small>
+            <h2>{suggestion.title}</h2>
+            <p>{suggestion.detail}</p>
             <button
-              className="text-button"
+              className="daily-cta"
               onClick={() =>
-                navigate(`/calendario?date=${dateKey(context.nextExam!.start)}`)
+                navigate(
+                  suggestion.actionPath ??
+                    (context.current ? "/calendario" : "/hoje"),
+                )
               }
             >
-              Ver dia da prova <ArrowRight size={14} />
+              {suggestion.actionLabel ??
+                (context.current ? "Ver compromisso" : "Meu dia")}
+              <ArrowRight size={16} />
             </button>
-          )}
-        </SurfaceCard>
-        <SurfaceCard
-          tone="violet"
-          eyebrow="Sua constelação"
-          title={
-            workspace.profile
-              ? `Nível ${workspace.profile.level}`
-              : "Seu percurso"
-          }
-        >
-          <div className="now-progress">
-            <Trophy size={21} />
-            {workspace.profile ? (
-              <div>
-                <strong>
-                  {workspace.profile.xp_total.toLocaleString("pt-BR")} XP
-                </strong>
-                <span>
-                  <Coins size={13} />
-                  {workspace.profile.nexus_coins} coins
-                </span>
-              </div>
-            ) : (
-              <p className="panel-copy">
-                A progressão aparece quando seu perfil estiver disponível.
-              </p>
-            )}
           </div>
-        </SurfaceCard>
-      </section>
+          <button
+            className="daily-clock"
+            onClick={() => navigate("/calendario")}
+            aria-label={"Ver agenda de hoje, " + clock(now)}
+          >
+            <DayCompass
+              now={now}
+              events={context.today.filter(
+                (e) => !e.isOptional && +e.end - +e.start < 72000000,
+              )}
+            />
+          </button>
+        </section>
+        <section className="daily-tile daily-tasks">
+          <header>
+            <h2>
+              <ListChecks />
+              Missões
+            </h2>
+            <button
+              onClick={() =>
+                emitUI("quickAdd", { type: "mission", dueDate: today })
+              }
+              aria-label="Nova missão para hoje"
+            >
+              <Plus />
+            </button>
+          </header>
+          <div className="daily-tabs">
+            <button
+              aria-pressed={filter === "open"}
+              onClick={() => setFilter("open")}
+            >
+              Disponíveis · {open.length}
+            </button>
+            <button
+              aria-pressed={filter === "due"}
+              onClick={() => setFilter("due")}
+            >
+              Até hoje
+            </button>
+          </div>
+          {queue.slice(0, 4).map((m) => {
+            const key = m.due_at ? dateKey(new Date(m.due_at)) : null;
+            const duration = m.duration_minutes ?? 45;
+            return (
+              <div key={m.id} className="daily-row">
+                <button
+                  aria-label={"Concluir " + m.title}
+                  disabled={busy}
+                  onClick={() =>
+                    void save(() => completeMission(m.id), "Missão concluída")
+                  }
+                >
+                  <Circle />
+                </button>
+                <button onClick={() => navigate(entityPath("mission", m.id))}>
+                  <strong>{m.title}</strong>
+                  <small data-late={key !== null && key < today}>
+                    {key
+                      ? key === today
+                        ? "Hoje"
+                        : (key < today ? "Atrasada · " : "") +
+                          shortDate(civilDate(key))
+                      : "Prioridade " + m.priority.toLowerCase()}{" "}
+                    · {duration} min{m.duration_minutes ? "" : " estimados"}
+                  </small>
+                </button>
+                <button
+                  aria-label={"Preparar foco para " + m.title}
+                  onClick={() =>
+                    navigate(
+                      "/foco?" +
+                        new URLSearchParams({
+                          mission: m.id,
+                          minutes: String(Math.min(240, Math.max(1, duration))),
+                        }),
+                    )
+                  }
+                >
+                  <Play size={16} />
+                </button>
+              </div>
+            );
+          })}
+          {!queue.length && (
+            <p>
+              {filter === "due"
+                ? "Sem missões vencidas ou para hoje."
+                : "Fila em dia."}
+            </p>
+          )}
+          <footer>
+            <button onClick={() => navigate("/missoes")}>
+              Ver todas <ArrowUpRight size={15} />
+            </button>
+            <small role="status">{notice}</small>
+          </footer>
+        </section>
+        <section className="daily-tile daily-agenda">
+          <header>
+            <h2>
+              <CalendarDays />
+              Agenda
+            </h2>
+            <button
+              aria-label="Abrir calendário"
+              onClick={() => navigate("/calendario?date=" + agendaKey)}
+            >
+              <ArrowUpRight />
+            </button>
+          </header>
+          <div className="daily-days">
+            {week.map(({ date, key, events, due }, i) => (
+              <button
+                key={key}
+                aria-label={longDate(date)}
+                onClick={() => chooseDay(i)}
+                aria-pressed={dayOffset === i}
+              >
+                <small>{days[date.getUTCDay()]}</small>
+                {date.getUTCDate()}
+                <i data-event={events.length + due.length > 0} />
+              </button>
+            ))}
+          </div>
+          <div className="daily-divider">
+            {dayOffset === 0
+              ? "Hoje"
+              : dayOffset === 1
+                ? "Amanhã"
+                : longDate(agenda.date)}
+          </div>
+          {agenda.events.slice(0, 4).map((e) => (
+            <button
+              className="daily-event"
+              key={e.id}
+              onClick={() => navigate("/calendario?date=" + agendaKey)}
+            >
+              <time>
+                {dateKey(e.start) < agendaKey ? "00:00" : clock(e.start)}
+              </time>
+              <span>
+                <strong>{e.title}</strong>
+                <small>
+                  {e.isOptional ? "Opcional · " : ""}Até{" "}
+                  {dateKey(e.end) > agendaKey ? "24:00" : clock(e.end)}
+                </small>
+              </span>
+            </button>
+          ))}
+          {agenda.due.slice(0, 3).map((m) => (
+            <button
+              className="daily-event"
+              key={m.id}
+              onClick={() => navigate(entityPath("mission", m.id))}
+            >
+              <time>Prazo</time>
+              <span>
+                <strong>{m.title}</strong>
+              </span>
+            </button>
+          ))}
+          {!agenda.events.length && !agenda.due.length && (
+            <p>Sem compromissos ou prazos nesse dia.</p>
+          )}
+          {agenda.events.length > 4 || agenda.due.length > 3 ? (
+            <button onClick={() => navigate("/calendario?date=" + agendaKey)}>
+              Ver dia completo <ChevronRight />
+            </button>
+          ) : null}
+          <footer>
+            <button
+              onClick={() =>
+                emitUI("quickAdd", { type: "mission", dueDate: agendaKey })
+              }
+            >
+              <Plus size={16} />
+              Missão para {shortDate(agenda.date)}
+            </button>
+          </footer>
+        </section>
+        <section className="daily-tile daily-focus">
+          <header>
+            <h2>
+              <Focus />
+              Foco
+            </h2>
+            <button
+              onClick={() => navigate("/foco")}
+              aria-label="Abrir cronômetro"
+            >
+              <ArrowUpRight />
+            </button>
+          </header>
+          <div className="daily-focus-graph">
+            <div>
+              <strong>{focus[6].minutes}</strong>
+              <small>min hoje</small>
+            </div>
+            <div
+              className="daily-bars"
+              role="img"
+              aria-label={focus
+                .map((f) => shortDate(f.day) + ": " + f.minutes + " min")
+                .join(", ")}
+            >
+              {focus.map(({ day, minutes }) => (
+                <div
+                  title={shortDate(day) + " · " + minutes + " min"}
+                  key={day.toISOString()}
+                >
+                  <i style={{ height: (minutes / peak) * 100 + "%" }} />
+                  {days[day.getUTCDay()]}
+                </div>
+              ))}
+            </div>
+          </div>
+          <footer>
+            {[25, 45, 90].map((n) => (
+              <button key={n} onClick={() => navigate("/foco?minutes=" + n)}>
+                <Clock3 size={14} />
+                {n} min
+              </button>
+            ))}
+          </footer>
+        </section>
+        <section className="daily-tile daily-habits">
+          <header>
+            <h2>
+              <Repeat2 />
+              Rotinas
+            </h2>
+            <button
+              onClick={() => navigate("/rotinas")}
+              aria-label="Abrir rotinas"
+            >
+              {count}/{habits.length}
+              <ArrowUpRight />
+            </button>
+          </header>
+          {habits.length > 0 ? (
+            <progress
+              max={habits.length}
+              value={count}
+              aria-label="Rotinas de hoje"
+            />
+          ) : (
+            <p>Nenhuma rotina prevista hoje.</p>
+          )}
+          {habits.slice(0, 4).map((h) => (
+            <button
+              className="daily-habit"
+              key={h.id}
+              aria-pressed={done.has(h.id)}
+              disabled={busy}
+              onClick={() =>
+                void save(
+                  () => setRoutineItem(h.id, !done.has(h.id)),
+                  "Rotina atualizada",
+                )
+              }
+            >
+              {done.has(h.id) ? <Check /> : <Circle />}
+              <span>{h.title}</span>
+            </button>
+          ))}
+          <footer>
+            <button onClick={() => navigate("/hoje")}>
+              Organizar meu dia <ChevronRight size={16} />
+            </button>
+          </footer>
+        </section>
+        <section className="daily-tile daily-projects">
+          <header>
+            <h2>
+              <Mountain />
+              Projetos
+            </h2>
+            <button onClick={() => navigate("/metas")}>
+              Metas <ArrowUpRight />
+            </button>
+          </header>
+          {projects.slice(0, 3).map((p) => (
+            <button
+              key={p.id}
+              className="daily-project"
+              onClick={() => navigate(entityPath("project", p.id))}
+            >
+              <strong>{p.name}</strong>
+              <small>{p.progress}%</small>
+              <progress max="100" value={p.progress} />
+            </button>
+          ))}
+          {!projects.length && <p>Nenhum projeto ativo.</p>}
+          <footer>
+            <button onClick={() => navigate("/projetos")}>
+              Todos os projetos <ChevronRight size={16} />
+            </button>
+          </footer>
+        </section>
+      </div>
+      {context.today.length > 0 && (
+        <OrbitDayMap now={now} events={context.today} />
+      )}
+      <details className="daily-more">
+        <summary>Atalhos e próximos passos</summary>
+        <nav>
+          {links.map((path) => {
+            const item = destinations.find((d) => d.path === path);
+            return (
+              item && (
+                <button key={path} onClick={() => navigate(path)}>
+                  <item.icon size={16} />
+                  {item.label}
+                </button>
+              )
+            );
+          })}
+          <button onClick={() => emitUI("command")}>
+            Todas as áreas <ArrowUpRight size={16} />
+          </button>
+          <button onClick={() => navigate("/life-rpg")}>
+            {workspace.profile
+              ? "Nível " +
+                workspace.profile.level +
+                " · " +
+                workspace.profile.xp_total +
+                " XP · " +
+                workspace.profile.nexus_coins +
+                " moedas"
+              : "Life RPG"}
+          </button>
+        </nav>
+        {context.later && (
+          <p>
+            Depois · {context.later.title} · {context.later.detail}
+          </p>
+        )}
+        {context.nextExam && (
+          <button
+            onClick={() =>
+              navigate("/calendario?date=" + dateKey(context.nextExam!.start))
+            }
+          >
+            {context.nextExam.title} · {shortDate(context.nextExam.start)}
+          </button>
+        )}
+      </details>
     </div>
   );
 }

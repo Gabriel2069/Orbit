@@ -1,7 +1,7 @@
 import { civilDate, dateKey, shiftDate } from "./dates";
 import { getReadiness, rankMissions } from "./decision-engine";
 import { normalizeSearch } from "./navigation-state";
-import { occurrencesForDay } from "./routine-context";
+import { occurrencesForDay } from "./calendar-occurrences";
 import { capacityBetween, tasksWithinBudget } from "./time-capacity";
 import type {
   NexusMission,
@@ -14,8 +14,14 @@ export function executable(m: NexusMission) {
 }
 /** Shared eligibility for planning and N.E.X recommendations. Unknown/paused projects are not executable. */
 export function executionCandidates(w: NexusWorkspace, projectId?: string) {
-  const projects = new Map(w.projects.map(p => [p.id, p]));
-  return w.missions.filter(m => executable(m) && (!projectId || m.project_id === projectId) && (!m.project_id || ["Ativo", "Ideia"].includes(projects.get(m.project_id)?.status ?? "")));
+  const projects = new Map(w.projects.map((p) => [p.id, p]));
+  return w.missions.filter(
+    (m) =>
+      executable(m) &&
+      (!projectId || m.project_id === projectId) &&
+      (!m.project_id ||
+        ["Ativo", "Ideia"].includes(projects.get(m.project_id)?.status ?? "")),
+  );
 }
 export function missionMinutes(m: NexusMission) {
   return m.duration_minutes && m.duration_minutes > 0 ? m.duration_minutes : 45;
@@ -94,7 +100,12 @@ export function buildExecutionPlan(
   projectId?: string,
   now = new Date(),
   policy: "fit" | "ordered" = "fit",
-  externalBlockers: {title:string;start:Date;end:Date;source:string}[] = [],
+  externalBlockers: {
+    title: string;
+    start: Date;
+    end: Date;
+    source: string;
+  }[] = [],
 ) {
   const requested = Number.isFinite(requestedMinutes)
     ? Math.max(15, Math.min(240, Math.floor(requestedMinutes)))
@@ -128,7 +139,15 @@ export function buildExecutionPlan(
     if (Number.isFinite(start.getTime()) && end > start && end > now)
       blockers.push({ title: s.subject, start, end, source: "Estudos" });
   }
-  blockers.push(...externalBlockers.filter(b=>Number.isFinite(b.start.getTime())&&Number.isFinite(b.end.getTime())&&b.end>b.start&&b.end>now));
+  blockers.push(
+    ...externalBlockers.filter(
+      (b) =>
+        Number.isFinite(b.start.getTime()) &&
+        Number.isFinite(b.end.getTime()) &&
+        b.end > b.start &&
+        b.end > now,
+    ),
+  );
   blockers.sort((a, b) => a.start.getTime() - b.start.getTime());
   const blocker = blockers.find((e) => e.end > now) ?? null;
   const midnight = new Date(`${dateKey(shiftDate(day, 1))}T00:00:00-03:00`);
@@ -143,12 +162,18 @@ export function buildExecutionPlan(
       Math.floor((midnight.getTime() - now.getTime()) / 60000),
     ),
   );
-  const capacity = capacityBetween(blockers.map(b => ({ start: b.start.getTime(), end: b.end.getTime() })), now.getTime(), midnight.getTime());
+  const capacity = capacityBetween(
+    blockers.map((b) => ({ start: b.start.getTime(), end: b.end.getTime() })),
+    now.getTime(),
+    midnight.getTime(),
+  );
   const currentCheckin = w.checkin?.checkin_date === key ? w.checkin : null;
   const projects = new Map(w.projects.map((p) => [p.id, p]));
   const candidates = executionCandidates(w, projectId);
   const ranked = rankMissions(candidates, currentCheckin, now);
-  const ordered = tasksWithinBudget(ranked, available, ({ mission }) => missionMinutes(mission));
+  const ordered = tasksWithinBudget(ranked, available, ({ mission }) =>
+    missionMinutes(mission),
+  );
   const queue = policy === "ordered" ? ordered.within : ranked;
   let used = 0;
   const steps = queue
@@ -181,8 +206,10 @@ export function buildExecutionPlan(
     .slice(0, 5);
   // The cap is part of the plan: do not charge time for entries not displayed.
   const plannedMinutes = steps.reduce((sum, s) => sum + s.minutes, 0);
-  const selectedIds = new Set(steps.map(s => s.mission.id));
-  const deferred = ranked.filter(({ mission }) => !selectedIds.has(mission.id)).map(({ mission }) => mission);
+  const selectedIds = new Set(steps.map((s) => s.mission.id));
+  const deferred = ranked
+    .filter(({ mission }) => !selectedIds.has(mission.id))
+    .map(({ mission }) => mission);
   return {
     capacity,
     policy,
@@ -218,65 +245,128 @@ export function buildWeeklyPlan(
   now = new Date(),
 ) {
   const cap = Number.isFinite(dailyMinutes)
-    ? Math.max(15, Math.min(240, Math.floor(dailyMinutes))) : 120;
+    ? Math.max(15, Math.min(240, Math.floor(dailyMinutes)))
+    : 120;
   const today = dateKey(now);
-  const minute = 60_000, transition = 10 * minute;
-  const at = (key: string, time: string) => new Date(key + "T" + time + ":00-03:00").getTime();
+  const minute = 60_000,
+    transition = 10 * minute;
+  const at = (key: string, time: string) =>
+    new Date(key + "T" + time + ":00-03:00").getTime();
   const candidates = executionCandidates(w, projectId);
-  const ranked = rankMissions(candidates, w.checkin?.checkin_date === today ? w.checkin : null, now);
-  const dueTime = (m: NexusMission) => m.due_at ? Date.parse(m.due_at) : Infinity;
-  const overdue = ranked.filter(({mission}) => dueTime(mission) <= now.getTime()).map(({mission}) => mission);
-  const remaining = ranked.filter(({mission}) => dueTime(mission) > now.getTime())
-    .sort((a,b) => {
-      const aDue = dueTime(a.mission), bDue = dueTime(b.mission);
+  const ranked = rankMissions(
+    candidates,
+    w.checkin?.checkin_date === today ? w.checkin : null,
+    now,
+  );
+  const dueTime = (m: NexusMission) =>
+    m.due_at ? Date.parse(m.due_at) : Infinity;
+  const overdue = ranked
+    .filter(({ mission }) => dueTime(mission) <= now.getTime())
+    .map(({ mission }) => mission);
+  const remaining = ranked
+    .filter(({ mission }) => dueTime(mission) > now.getTime())
+    .sort((a, b) => {
+      const aDue = dueTime(a.mission),
+        bDue = dueTime(b.mission);
       const aNear = aDue < now.getTime() + 7 * 86400000;
       const bNear = bDue < now.getTime() + 7 * 86400000;
-      return aNear !== bNear ? (aNear ? -1 : 1) :
-        aNear && aDue !== bDue ? aDue - bDue : b.score - a.score;
-    }).map(({mission}) => mission);
-  const days = Array.from({length:7}, (_, index) => {
+      return aNear !== bNear
+        ? aNear
+          ? -1
+          : 1
+        : aNear && aDue !== bDue
+          ? aDue - bDue
+          : b.score - a.score;
+    })
+    .map(({ mission }) => mission);
+  const days = Array.from({ length: 7 }, (_, index) => {
     const day = shiftDate(civilDate(today), index);
     const key = dateKey(day);
-    const start = Math.max(at(key, "07:00"), Math.ceil(now.getTime()/minute)*minute);
+    const start = Math.max(
+      at(key, "07:00"),
+      Math.ceil(now.getTime() / minute) * minute,
+    );
     const end = at(key, "22:00");
     const events = occurrencesForDay(w.calendarCommitments, day);
-    const blockers = events.filter(e => !e.isOptional && Number.isFinite(e.start.getTime()) &&
-      Number.isFinite(e.end.getTime()) && e.end > e.start)
-      .map(e => ({start:e.start.getTime()-transition,end:e.end.getTime()+transition}));
+    const blockers = events
+      .filter(
+        (e) =>
+          !e.isOptional &&
+          Number.isFinite(e.start.getTime()) &&
+          Number.isFinite(e.end.getTime()) &&
+          e.end > e.start,
+      )
+      .map((e) => ({
+        start: e.start.getTime() - transition,
+        end: e.end.getTime() + transition,
+      }));
     // Long commitments block this proposal conservatively, unlike the calendar overview.
     for (const s of w.academicSchedule) {
-      if (s.weekday !== day.getUTCDay() || !s.end_time ||
-          !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(s.start_time) ||
-          !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(s.end_time)) continue;
-      const a = at(key,s.start_time.slice(0,5)), b = at(key,s.end_time.slice(0,5));
-      if (b>a) blockers.push({start:a-transition,end:b+transition});
+      if (
+        s.weekday !== day.getUTCDay() ||
+        !s.end_time ||
+        !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(s.start_time) ||
+        !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(s.end_time)
+      )
+        continue;
+      const a = at(key, s.start_time.slice(0, 5)),
+        b = at(key, s.end_time.slice(0, 5));
+      if (b > a) blockers.push({ start: a - transition, end: b + transition });
     }
-    const capacity = capacityBetween(blockers,start,end);
-    const steps: {mission:NexusMission;start:Date;end:Date;minutes:number;estimated:boolean}[] = [];
-    let used=0;
+    const capacity = capacityBetween(blockers, start, end);
+    const steps: {
+      mission: NexusMission;
+      start: Date;
+      end: Date;
+      minutes: number;
+      estimated: boolean;
+    }[] = [];
+    let used = 0;
     for (const gap of capacity.free) {
-      let cursor=Math.ceil(gap.start/minute)*minute;
-      while (cursor<gap.end && used<cap) {
-        const index = remaining.findIndex(m => {
+      let cursor = Math.ceil(gap.start / minute) * minute;
+      while (cursor < gap.end && used < cap) {
+        const index = remaining.findIndex((m) => {
           const duration = missionMinutes(m);
-          return Number.isInteger(duration) && duration>0 && duration<=cap-used &&
-            cursor+duration*minute<=gap.end && cursor+duration*minute<=dueTime(m);
+          return (
+            Number.isInteger(duration) &&
+            duration > 0 &&
+            duration <= cap - used &&
+            cursor + duration * minute <= gap.end &&
+            cursor + duration * minute <= dueTime(m)
+          );
         });
-        if(index<0) break;
-        const [mission]=remaining.splice(index,1);
-        const minutes=missionMinutes(mission);
-        const finish=cursor+minutes*minute;
-        steps.push({mission,start:new Date(cursor),end:new Date(finish),minutes,estimated:!mission.duration_minutes});
-        used+=minutes;
-        cursor=finish+transition;
+        if (index < 0) break;
+        const [mission] = remaining.splice(index, 1);
+        const minutes = missionMinutes(mission);
+        const finish = cursor + minutes * minute;
+        steps.push({
+          mission,
+          start: new Date(cursor),
+          end: new Date(finish),
+          minutes,
+          estimated: !mission.duration_minutes,
+        });
+        used += minutes;
+        cursor = finish + transition;
       }
     }
-    return {key,capacity,steps,plannedMinutes:used};
+    return { key, capacity, steps, plannedMinutes: used };
   });
-  const excludedIds = new Set([...overdue,...remaining,...days.flatMap(d=>d.steps.map(s=>s.mission))].map(m=>m.id));
-  const invalid = candidates.filter(m=>!excludedIds.has(m.id));
-  return {days,cap,overdue,deferred:[...remaining,...invalid],
-    plannedMinutes:days.reduce((sum,d)=>sum+d.plannedMinutes,0),
-    plannedCount:days.reduce((sum,d)=>sum+d.steps.length,0),
-    candidateCount:candidates.length};
+  const excludedIds = new Set(
+    [
+      ...overdue,
+      ...remaining,
+      ...days.flatMap((d) => d.steps.map((s) => s.mission)),
+    ].map((m) => m.id),
+  );
+  const invalid = candidates.filter((m) => !excludedIds.has(m.id));
+  return {
+    days,
+    cap,
+    overdue,
+    deferred: [...remaining, ...invalid],
+    plannedMinutes: days.reduce((sum, d) => sum + d.plannedMinutes, 0),
+    plannedCount: days.reduce((sum, d) => sum + d.steps.length, 0),
+    candidateCount: candidates.length,
+  };
 }

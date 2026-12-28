@@ -16,10 +16,7 @@ import {
 type AuthGateProps = PropsWithChildren;
 type BootStage = "connecting" | "session" | "ready";
 
-const bootCopy: Record<
-  BootStage,
-  { status: string; caption: string }
-> = {
+const bootCopy: Record<BootStage, { status: string; caption: string }> = {
   connecting: {
     status: "Conectando ao seu espaço",
     caption: "estabelecendo sessão segura",
@@ -127,7 +124,10 @@ export function AuthGate({ children }: AuthGateProps) {
   useEffect(() => {
     if (!loading) {
       setBootStage("ready");
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches || isDemoMode) {
+      if (
+        matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        isDemoMode
+      ) {
         setBootVisible(false);
         return;
       }
@@ -193,147 +193,193 @@ export function AuthGate({ children }: AuthGateProps) {
 
   const copy = bootCopy[loading ? bootStage : "ready"];
   const boot = bootVisible ? (
-      <div
-        className={`nexos-boot-screen${!loading ? " is-exiting" : ""}`}
-        role="status"
-        aria-live="polite"
-        aria-label="Abrindo Orbit"
-      >
-        <div className="nexos-boot-stars" aria-hidden="true" />
-        <div className="nexos-boot-glow" aria-hidden="true" />
-        <div className="nexos-boot-core">
-          <div className="nexos-boot-mark" aria-hidden="true">
-            <svg className="nexos-boot-instrument" viewBox="0 0 240 240" fill="none">
-              <circle cx="120" cy="120" r="108" stroke="currentColor" strokeOpacity=".3" strokeDasharray="1 7"/>
-              <g className="nexos-boot-calibration" stroke="currentColor">
-                <circle cx="120" cy="120" r="96" strokeOpacity=".46" strokeDasharray="116 12 2 20"/>
-                <circle cx="120" cy="120" r="87" strokeOpacity=".2"/>
-                {Array.from({length:48},(_,i)=><path key={i} d={i%6===0?"M120 9V22":"M120 12V18"} transform={`rotate(${i*7.5} 120 120)`} opacity={i%6===0?.85:.28}/>)}
-              </g>
-              <path d="M120 0V7M120 233V240M0 120H7M233 120H240" stroke="currentColor" opacity=".7"/>
-              <g className="nexos-boot-aperture" stroke="currentColor" strokeWidth="1.5">
-                <path d="M120 45C127 86 154 113 195 120C154 127 127 154 120 195C113 154 86 127 45 120C86 113 113 86 120 45Z" fill="currentColor" fillOpacity=".09"/>
-                <circle cx="120" cy="120" r="20"/>
-                <circle className="nexos-boot-photon" cx="120" cy="120" r="10" fill="currentColor" stroke="none"/>
-              </g>
-            </svg>
-          </div>
-          <div className="nexos-boot-wordmark">Orbit</div>
-          <div className="nexos-boot-status">
-            <i aria-hidden="true" />
-            <span>{copy.status}</span>
-          </div>
-          <div className="nexos-boot-progress" aria-hidden="true">
-            <span data-stage={loading ? bootStage : "ready"} />
-          </div>
-          <div className="nexos-boot-caption">
-            <strong>{!loading ? "Sistema" : "Sessão"}</strong> ·{" "}
-            {copy.caption}
-          </div>
+    <div
+      className={`nexos-boot-screen${!loading ? " is-exiting" : ""}`}
+      role="status"
+      aria-live="polite"
+      aria-label="Abrindo Orbit"
+    >
+      <div className="nexos-boot-stars" aria-hidden="true" />
+      <div className="nexos-boot-glow" aria-hidden="true" />
+      <div className="nexos-boot-core">
+        <div className="nexos-boot-mark" aria-hidden="true">
+          <svg
+            className="nexos-boot-instrument"
+            viewBox="0 0 240 240"
+            fill="none"
+          >
+            <circle
+              cx="120"
+              cy="120"
+              r="108"
+              stroke="currentColor"
+              strokeOpacity=".3"
+              strokeDasharray="1 7"
+            />
+            <g className="nexos-boot-calibration" stroke="currentColor">
+              <circle
+                cx="120"
+                cy="120"
+                r="96"
+                strokeOpacity=".46"
+                strokeDasharray="116 12 2 20"
+              />
+              <circle cx="120" cy="120" r="87" strokeOpacity=".2" />
+              {Array.from({ length: 48 }, (_, i) => (
+                <path
+                  key={i}
+                  d={i % 6 === 0 ? "M120 9V22" : "M120 12V18"}
+                  transform={`rotate(${i * 7.5} 120 120)`}
+                  opacity={i % 6 === 0 ? 0.85 : 0.28}
+                />
+              ))}
+            </g>
+            <path
+              d="M120 0V7M120 233V240M0 120H7M233 120H240"
+              stroke="currentColor"
+              opacity=".7"
+            />
+            <g
+              className="nexos-boot-aperture"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path
+                d="M120 45C127 86 154 113 195 120C154 127 127 154 120 195C113 154 86 127 45 120C86 113 113 86 120 45Z"
+                fill="currentColor"
+                fillOpacity=".09"
+              />
+              <circle cx="120" cy="120" r="20" />
+              <circle
+                className="nexos-boot-photon"
+                cx="120"
+                cy="120"
+                r="10"
+                fill="currentColor"
+                stroke="none"
+              />
+            </g>
+          </svg>
+        </div>
+        <div className="nexos-boot-wordmark">Orbit</div>
+        <div className="nexos-boot-status">
+          <i aria-hidden="true" />
+          <span>{copy.status}</span>
+        </div>
+        <div className="nexos-boot-progress" aria-hidden="true">
+          <span data-stage={loading ? bootStage : "ready"} />
+        </div>
+        <div className="nexos-boot-caption">
+          <strong>{!loading ? "Sistema" : "Sessão"}</strong> · {copy.caption}
         </div>
       </div>
-    ) : null;
+    </div>
+  ) : null;
 
   if (loading) return boot;
-  if (user || isDemoMode) return <>{children}{boot}</>;
+  if (user || isDemoMode)
+    return (
+      <>
+        {children}
+        {boot}
+      </>
+    );
 
   return (
     <>
-    <main className="auth-screen nexus-lock-screen">
-      <CosmicEnvironment />
-      <header className="auth-topbar">
-        <a className="auth-brand" href="/" aria-label="Orbit, início">
-          <img src="/nexos-mark.svg" alt="" />
-          <span>Orbit</span>
-        </a>
-        <AppearanceControls />
-      </header>
-      <div className="auth-layout">
-        <section className="auth-intro" aria-labelledby="auth-intro-title">
-          <span className="eyebrow">Seu observatório pessoal</span>
-          <h1 id="auth-intro-title">
-            Seu espaço,
-            <br />
-            em órbita.
-            <StellarSpark />
-          </h1>
-          <p>
-            Um lugar para cuidar do seu tempo,
-            <br className="auth-desktop-break" /> construir caminhos e enxergar
-            o próximo passo.
-          </p>
-          <CosmicLens />
-          <span className="auth-coordinate">NEXOS / SISTEMA PESSOAL</span>
-        </section>
-        <form className="auth-card nexus-lock-card" onSubmit={unlock}>
-          <CosmicTexture />
-          <div className="nexus-lock-icon">
-            <LockKeyhole size={27} />
-          </div>
-          <span className="eyebrow">Acesso pessoal</span>
-          <h2>Bem-vindo de volta.</h2>
-          <p>Entre no seu espaço com sua senha de quatro dígitos.</p>
-          <label className="auth-pin-label" htmlFor="nexus-pin">
-            Senha pessoal
-          </label>
-          <label className="nexus-pin-field" htmlFor="nexus-pin">
-            <KeyRound size={18} />
-            <input
-              ref={inputRef}
-              id="nexus-pin"
-              type="password"
-              inputMode="numeric"
-              autoComplete="current-password"
-              pattern="[0-9]*"
-              maxLength={4}
-              value={pin}
-              onChange={(event) => {
-                setError(null);
-                setPin(event.target.value.replace(/\D/g, "").slice(0, 4));
-              }}
-              aria-label="Senha pessoal, quatro dígitos"
-              aria-invalid={Boolean(error)}
-              aria-describedby={
-                error ? "auth-error auth-pin-help" : "auth-pin-help"
-              }
-              minLength={4}
-              required
-              disabled={submitting}
-            />
-          </label>
-          <small id="auth-pin-help" className="auth-pin-help">
-            Use os quatro números da sua senha.
-          </small>
-          <button
-            className="primary-button nexus-unlock-button"
-            disabled={submitting || pin.length !== 4}
-          >
-            {submitting ? (
-              <LoaderCircle className="spin" size={17} />
-            ) : (
-              <LockKeyhole size={17} />
-            )}
-            {submitting ? "Abrindo…" : "Entrar"}
-          </button>
-          {error && (
-            <div
-              id="auth-error"
-              role="alert"
-              className="auth-message auth-message--error"
-            >
-              {error}
+      <main className="auth-screen nexus-lock-screen">
+        <CosmicEnvironment />
+        <header className="auth-topbar">
+          <a className="auth-brand" href="/" aria-label="Orbit, início">
+            <img src="/nexos-mark.svg" alt="" />
+            <span>Orbit</span>
+          </a>
+          <AppearanceControls />
+        </header>
+        <div className="auth-layout">
+          <section className="auth-intro" aria-labelledby="auth-intro-title">
+            <span className="eyebrow">Seu observatório pessoal</span>
+            <h1 id="auth-intro-title">
+              Seu espaço,
+              <br />
+              em órbita.
+              <StellarSpark />
+            </h1>
+            <p>
+              Um lugar para cuidar do seu tempo,
+              <br className="auth-desktop-break" /> construir caminhos e
+              enxergar o próximo passo.
+            </p>
+            <CosmicLens />
+            <span className="auth-coordinate">ORBIT · SISTEMA PESSOAL</span>
+          </section>
+          <form className="auth-card nexus-lock-card" onSubmit={unlock}>
+            <CosmicTexture />
+            <div className="nexus-lock-icon">
+              <LockKeyhole size={27} />
             </div>
-          )}
-          <small className="auth-footnote">
-            <ShieldCheck size={13} /> Sessão persistente neste dispositivo.
-          </small>
-        </form>
-      </div>
-      <footer className="auth-bottom">
-        Um passo de cada vez. Um universo de possibilidades.
-      </footer>
-    </main>
-    {boot}
+            <span className="eyebrow">Acesso pessoal</span>
+            <h2>Bem-vindo de volta.</h2>
+            <p>Entre no seu espaço com sua senha de quatro dígitos.</p>
+            <label className="auth-pin-label" htmlFor="nexus-pin">
+              Senha pessoal
+            </label>
+            <label className="nexus-pin-field" htmlFor="nexus-pin">
+              <KeyRound size={18} />
+              <input
+                ref={inputRef}
+                id="nexus-pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="current-password"
+                pattern="[0-9]*"
+                maxLength={4}
+                value={pin}
+                onChange={(event) => {
+                  setError(null);
+                  setPin(event.target.value.replace(/\D/g, "").slice(0, 4));
+                }}
+                aria-label="Senha pessoal, quatro dígitos"
+                aria-invalid={Boolean(error)}
+                aria-describedby={
+                  error ? "auth-error auth-pin-help" : "auth-pin-help"
+                }
+                minLength={4}
+                required
+                disabled={submitting}
+              />
+            </label>
+            <small id="auth-pin-help" className="auth-pin-help">
+              Use os quatro números da sua senha.
+            </small>
+            <button
+              className="primary-button nexus-unlock-button"
+              disabled={submitting || pin.length !== 4}
+            >
+              {submitting ? (
+                <LoaderCircle className="spin" size={17} />
+              ) : (
+                <LockKeyhole size={17} />
+              )}
+              {submitting ? "Abrindo…" : "Entrar"}
+            </button>
+            {error && (
+              <div
+                id="auth-error"
+                role="alert"
+                className="auth-message auth-message--error"
+              >
+                {error}
+              </div>
+            )}
+            <small className="auth-footnote">
+              <ShieldCheck size={13} /> Sessão persistente neste dispositivo.
+            </small>
+          </form>
+        </div>
+        <footer className="auth-bottom">Orbit · Organização pessoal</footer>
+      </main>
+      {boot}
     </>
   );
 }

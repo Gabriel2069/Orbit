@@ -1,3 +1,4 @@
+import { SectionSwitch } from "../components/SectionSwitch";
 import { OrbitStationArt } from "../components/OrbitStationArt";
 import { ExecutionWorkbench } from "../components/ExecutionWorkbench";
 import { StellarSpark } from "../components/CosmicEnvironment";
@@ -35,6 +36,11 @@ const clock = (date: Date) =>
   }).format(date);
 
 export function TodayPage() {
+  const [panel, setPanel] = useState(() => {
+    const view = new URLSearchParams(window.location.search).get("view");
+    return view === "checkin" ? 1 : view === "rotinas" ? 3 : 0;
+  });
+
   const {
     workspace,
     saveCheckin,
@@ -121,8 +127,11 @@ export function TodayPage() {
       {workspaceError && (
         <WorkspaceFeedback error={workspaceError} retry={refresh} />
       )}
-      <section className="today-header today-header--compact orbit-station-heading" data-station="today">
-        <OrbitStationArt station="today"/>
+      <section
+        className="today-header today-header--compact orbit-station-heading"
+        data-station="today"
+      >
+        <OrbitStationArt station="today" />
         <div>
           <span className="eyebrow">
             {new Intl.DateTimeFormat("pt-BR", {
@@ -152,220 +161,272 @@ export function TodayPage() {
       </section>
 
       {!workspaceError && (
-        <div className="trajectory-desk">
-        <div className="trajectory-desk__main">
-        <section className="today-context-grid">
-          <SurfaceCard
-            tone="blue"
-            className="today-now-card"
-            eyebrow={context.current ? "Agora" : "Janela atual"}
-            title={context.suggestion.title}
-          >
-            <p className="panel-copy">{context.suggestion.detail}</p>
-            <div className="today-now-meta">
-              {context.current && (
-                <span>
-                  <Clock3 size={13} />
-                  {formatOccurrenceTime(context.current)}
-                </span>
-              )}
-              {!context.current && context.freeMinutes > 0 && (
-                <span>
-                  <Clock3 size={13} />
-                  {context.freeMinutes} min livres
-                </span>
-              )}
-              {context.next && (
-                <span>
-                  Próximo: <strong>{context.next.title}</strong> às{" "}
-                  {clock(context.next.start)}
-                </span>
-              )}
-            </div>
-            {context.suggestion.actionPath && (
-              <button
-                className="primary-button"
-                onClick={() => navigate(context.suggestion.actionPath!)}
-              >
-                <ArrowRight size={15} />
-                {context.suggestion.actionLabel ?? "Começar"}
-              </button>
-            )}
-          </SurfaceCard>
-
-        </section>
-        <section className="today-flow-grid">
-          <SurfaceCard
-            eyebrow="Trajetória"
-            title="O que ainda vem hoje"
-            action={
-              <button
-                className="text-button"
-                aria-label="Abrir Calendário"
-                onClick={() => navigate("/calendario")}
-              >
-                <CalendarDays size={17} />
-              </button>
-            }
-          >
-            <div className="today-timeline">
-              {remainingToday.slice(0, 6).map((event) => (
-                <div
-                  className={
-                    context.current?.id === event.id ? "is-current" : ""
-                  }
-                  key={event.id}
+        <>
+          {" "}
+          <SectionSwitch
+            label="Organização de hoje"
+            items={["Dia", "Check-in", "Planejar", "Rotinas"]}
+            value={panel}
+            onChange={setPanel}
+          />
+          <div className="trajectory-desk" data-panel={panel}>
+            <div className="trajectory-desk__main">
+              <section className="today-context-grid">
+                <SurfaceCard
+                  tone="blue"
+                  className="today-now-card"
+                  eyebrow={context.current ? "Agora" : "Janela atual"}
+                  title={context.suggestion.title}
                 >
-                  <span>{clock(event.start)}</span>
-                  <i />
-                  <div>
-                    <strong>{event.title}</strong>
-                    <small>
-                      {clock(event.start)}–{clock(event.end)}
-                    </small>
+                  <p className="panel-copy">{context.suggestion.detail}</p>
+                  <div className="today-now-meta">
+                    {context.current && (
+                      <span>
+                        <Clock3 size={13} />
+                        {formatOccurrenceTime(context.current)}
+                      </span>
+                    )}
+                    {!context.current && context.freeMinutes > 0 && (
+                      <span>
+                        <Clock3 size={13} />
+                        {context.freeMinutes} min livres
+                      </span>
+                    )}
+                    {context.next && (
+                      <span>
+                        Próximo · <strong>{context.next.title}</strong> ·{" "}
+                        {formatOccurrenceTime(context.next)}
+                      </span>
+                    )}
                   </div>
-                </div>
-              ))}
-              {!remainingToday.length && (
-                <div className="empty-compact">
-                  Sem outros compromissos fixos hoje.
-                </div>
-              )}
-            </div>
-            {remainingToday.length > 6 && (
-              <button
-                className="text-button"
-                onClick={() => navigate("/calendario")}
-              >
-                Ver agenda completa · {remainingToday.length} compromissos{" "}
-                <ArrowRight size={14} />
-              </button>
-            )}
-          </SurfaceCard>
-
-        </section>
-        <ExecutionWorkbench compact />
-        </div>
-        <aside className="trajectory-desk__side" aria-label="Energia e estudo">
-          <SurfaceCard
-            tone="amber"
-            className="checkin-card checkin-card--compact"
-          >
-            <div className="card-title-row">
-              <div>
-                <span className="eyebrow">Check-in pessoal</span>
-                <h2>Como você está?</h2>
-                {currentCheckin && saved && (
-                  <small className="checkin-summary">{readiness.label}</small>
-                )}
-              </div>
-              <BatteryMedium size={19} />
-            </div>
-            <div className="compact-energy today-energy-instrument">
-              <div className="today-energy-gauge" aria-hidden="true"><svg viewBox="0 0 160 90"><path d="M12 78A68 68 0 0 1 148 78" stroke="var(--hairline)" strokeWidth="10" fill="none" strokeLinecap="round"/><path d="M12 78A68 68 0 0 1 148 78" stroke="var(--amber)" strokeWidth="10" fill="none" strokeLinecap="round" pathLength="100" strokeDasharray={`${energy*10} 100`}/>{Array.from({length:11},(_,i)=>{const a=Math.PI-i*Math.PI/10;return <line key={i} x1={80+Math.cos(a)*54} y1={78-Math.sin(a)*54} x2={80+Math.cos(a)*49} y2={78-Math.sin(a)*49} stroke="var(--muted)"/>;})}</svg><div><strong>{energy}</strong><small>DE 10</small></div></div>
-              <input
-                aria-label="Energia"
-                type="range"
-                min="1"
-                max="10"
-                value={energy}
-                disabled={saving || loading}
-                aria-valuetext={`${energy} de 10`}
-                onChange={(e) => {
-                  setEnergy(Number(e.target.value));
-                  dirty.current = true;
-                  setSaved(false);
-                }}
-              />
-            </div>
-            <div className="mood-row mood-row--compact">
-              {moods.map((item) => (
-                <button
-                  key={item}
-                  className={mood === item ? "active" : ""}
-                  disabled={saving || loading}
-                  aria-pressed={mood === item}
-                  onClick={() => {
-                    setMood(item);
-                    dirty.current = true;
-                    setSaved(false);
-                  }}
+                  {context.suggestion.actionPath && (
+                    <button
+                      className="primary-button"
+                      onClick={() =>
+                        context.suggestion.kind === "shutdown"
+                          ? setPanel(3)
+                          : navigate(context.suggestion.actionPath!)
+                      }
+                    >
+                      <ArrowRight size={15} />
+                      {context.suggestion.actionLabel ?? "Começar"}
+                    </button>
+                  )}
+                </SurfaceCard>
+              </section>
+              <section className="today-flow-grid">
+                <SurfaceCard
+                  eyebrow="Trajetória"
+                  title="O que ainda vem hoje"
+                  action={
+                    <button
+                      className="text-button"
+                      aria-label="Abrir Calendário"
+                      onClick={() => navigate("/calendario")}
+                    >
+                      <CalendarDays size={17} />
+                    </button>
+                  }
                 >
-                  {item}
-                </button>
-              ))}
+                  <div className="today-timeline">
+                    {remainingToday.slice(0, 6).map((event) => (
+                      <div
+                        className={
+                          context.current?.id === event.id ? "is-current" : ""
+                        }
+                        key={event.id}
+                      >
+                        <span>{clock(event.start)}</span>
+                        <i />
+                        <div>
+                          <strong>{event.title}</strong>
+                          <small>
+                            {clock(event.start)}–{clock(event.end)}
+                          </small>
+                        </div>
+                      </div>
+                    ))}
+                    {!remainingToday.length && (
+                      <div className="empty-compact">
+                        Sem outros compromissos fixos hoje.
+                      </div>
+                    )}
+                  </div>
+                  {remainingToday.length > 6 && (
+                    <button
+                      className="text-button"
+                      onClick={() => navigate("/calendario")}
+                    >
+                      Ver agenda completa · {remainingToday.length} compromissos{" "}
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
+                </SurfaceCard>
+              </section>
+              {panel === 2 && <ExecutionWorkbench compact />}
             </div>
-            {error && (
-              <p role="alert" className="auth-message auth-message--error">
-                {error}
-              </p>
-            )}
-            <p className="checkin-save-status" role="status">
-              {saving
-                ? "Registrando seu check-in…"
-                : saved
-                  ? "Seu check-in está registrado."
-                  : dirty.current
-                    ? "Você tem alterações para salvar."
-                    : "Leva só um instante."}
-            </p>
-            <button
-              disabled={saving || loading || Boolean(workspaceError)}
-              className={saved ? "secondary-button" : "primary-button"}
-              onClick={() => void persistCheckin()}
+            <aside
+              className="trajectory-desk__side"
+              aria-label="Energia e estudo"
             >
-              {saving ? (
-                <>
-                  <LoaderCircle className="spin" size={15} /> Salvando…
-                </>
-              ) : saved ? (
-                <>
-                  <Check size={15} /> Salvo
-                </>
-              ) : (
-                <>Salvar check-in</>
-              )}
-            </button>
-          </SurfaceCard>
-          <SurfaceCard
-            tone="violet"
-            eyebrow="Estudo"
-            title={
-              studyNow
-                ? "Este é o bloco que cabe agora"
-                : "Não precisa encaixar estudo agora"
-            }
-          >
-            {studyNow ? (
-              <div className="single-study-target">
-                <div>
-                  <strong>{studyNow.title}</strong>
-                  <p>{studyNow.detail}</p>
+              <SurfaceCard
+                tone="amber"
+                className="checkin-card checkin-card--compact"
+              >
+                <div className="card-title-row">
+                  <div>
+                    <span className="eyebrow">Check-in pessoal</span>
+                    <h2>Como você está?</h2>
+                    {currentCheckin && saved && (
+                      <small className="checkin-summary">
+                        {readiness.label}
+                      </small>
+                    )}
+                  </div>
+                  <BatteryMedium size={19} />
                 </div>
-                <footer>
-                  <span>{studyNow.durationMinutes ?? 45} min</span>
-                  <button
-                    className="secondary-button"
-                    onClick={() => navigate(studyNow.actionPath ?? "/foco")}
-                  >
-                    Abrir foco
-                  </button>
-                </footer>
-              </div>
-            ) : (
-              <p className="panel-copy">
-                Quando surgir uma janela planejada — ou uma urgência real — o
-                bloco aparece aqui e no Agora. Até lá, siga o compromisso atual
-                ou preserve o intervalo.
-              </p>
-            )}
-          </SurfaceCard>
-        </aside>
-        </div>
+                <div className="compact-energy today-energy-instrument">
+                  <div className="today-energy-gauge" aria-hidden="true">
+                    <svg viewBox="0 0 160 90">
+                      <path
+                        d="M12 78A68 68 0 0 1 148 78"
+                        stroke="var(--hairline)"
+                        strokeWidth="10"
+                        fill="none"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M12 78A68 68 0 0 1 148 78"
+                        stroke="var(--amber)"
+                        strokeWidth="10"
+                        fill="none"
+                        strokeLinecap="round"
+                        pathLength="100"
+                        strokeDasharray={`${energy * 10} 100`}
+                      />
+                      {Array.from({ length: 11 }, (_, i) => {
+                        const a = Math.PI - (i * Math.PI) / 10;
+                        return (
+                          <line
+                            key={i}
+                            x1={80 + Math.cos(a) * 54}
+                            y1={78 - Math.sin(a) * 54}
+                            x2={80 + Math.cos(a) * 49}
+                            y2={78 - Math.sin(a) * 49}
+                            stroke="var(--muted)"
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div>
+                      <strong>{energy}</strong>
+                      <small>DE 10</small>
+                    </div>
+                  </div>
+                  <input
+                    aria-label="Energia"
+                    type="range"
+                    min="1"
+                    max="10"
+                    value={energy}
+                    disabled={saving || loading}
+                    aria-valuetext={`${energy} de 10`}
+                    onChange={(e) => {
+                      setEnergy(Number(e.target.value));
+                      dirty.current = true;
+                      setSaved(false);
+                    }}
+                  />
+                </div>
+                <div className="mood-row mood-row--compact">
+                  {moods.map((item) => (
+                    <button
+                      key={item}
+                      className={mood === item ? "active" : ""}
+                      disabled={saving || loading}
+                      aria-pressed={mood === item}
+                      onClick={() => {
+                        setMood(item);
+                        dirty.current = true;
+                        setSaved(false);
+                      }}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+                {error && (
+                  <p role="alert" className="auth-message auth-message--error">
+                    {error}
+                  </p>
+                )}
+                <p className="checkin-save-status" role="status">
+                  {saving
+                    ? "Registrando seu check-in…"
+                    : saved
+                      ? "Seu check-in está registrado."
+                      : dirty.current
+                        ? "Você tem alterações para salvar."
+                        : "Leva só um instante."}
+                </p>
+                <button
+                  disabled={saving || loading || Boolean(workspaceError)}
+                  className={saved ? "secondary-button" : "primary-button"}
+                  onClick={() => void persistCheckin()}
+                >
+                  {saving ? (
+                    <>
+                      <LoaderCircle className="spin" size={15} /> Salvando…
+                    </>
+                  ) : saved ? (
+                    <>
+                      <Check size={15} /> Salvo
+                    </>
+                  ) : (
+                    <>Salvar check-in</>
+                  )}
+                </button>
+              </SurfaceCard>
+              <SurfaceCard
+                tone="violet"
+                eyebrow="Estudo"
+                title={
+                  studyNow
+                    ? "Este é o bloco que cabe agora"
+                    : "Não precisa encaixar estudo agora"
+                }
+              >
+                {studyNow ? (
+                  <div className="single-study-target">
+                    <div>
+                      <strong>{studyNow.title}</strong>
+                      <p>{studyNow.detail}</p>
+                    </div>
+                    <footer>
+                      <span>{studyNow.durationMinutes ?? 45} min</span>
+                      <button
+                        className="secondary-button"
+                        onClick={() => navigate(studyNow.actionPath ?? "/foco")}
+                      >
+                        Abrir foco
+                      </button>
+                    </footer>
+                  </div>
+                ) : (
+                  <p className="panel-copy">
+                    Quando surgir uma janela planejada — ou uma urgência real —
+                    o bloco aparece aqui e no Agora. Até lá, siga o compromisso
+                    atual ou preserve o intervalo.
+                  </p>
+                )}
+              </SurfaceCard>
+            </aside>
+          </div>
+        </>
       )}
 
       {!workspaceError && (
-        <section className="today-small-loop">
+        <section className="today-small-loop" data-visible={panel === 3}>
           <SurfaceCard
             tone="amber"
             eyebrow="Começo"

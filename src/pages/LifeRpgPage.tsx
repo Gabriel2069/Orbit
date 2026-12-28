@@ -1,3 +1,4 @@
+import { SectionSwitch } from "../components/SectionSwitch";
 import { OrbitEvolutionMap } from "../components/OrbitEvolutionMap";
 import { StellarSpark, CosmicTexture } from "../components/CosmicEnvironment";
 import { PageLoading } from "../components/PageLoading";
@@ -31,10 +32,14 @@ type Selection = {
 } | null;
 
 export function LifeRpgPage() {
+  const [panel, setPanel] = useState(0);
+
   const { workspace, claimReward, loading, error, refresh } = useNexus();
   const [message, setMessage] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
-  const [achievementFilter, setAchievementFilter] = useState<"all" | "unlocked" | "locked">("all");
+  const [achievementFilter, setAchievementFilter] = useState<
+    "all" | "unlocked" | "locked"
+  >("all");
   const [rewardFilter, setRewardFilter] = useState<"all" | "available">("all");
   const redeemLock = useRef(false);
   const [redeeming, setRedeeming] = useState(false);
@@ -50,9 +55,12 @@ export function LifeRpgPage() {
     if (!workspace.season?.starts_on) return 0;
     return workspace.activity
       .filter(
-        (e) => Number.isFinite(Date.parse(e.created_at)) &&
-          dateKey(new Date(e.created_at)) >= (workspace.season?.starts_on ?? "") &&
-          (!workspace.season?.ends_on || dateKey(new Date(e.created_at)) <= workspace.season.ends_on),
+        (e) =>
+          Number.isFinite(Date.parse(e.created_at)) &&
+          dateKey(new Date(e.created_at)) >=
+            (workspace.season?.starts_on ?? "") &&
+          (!workspace.season?.ends_on ||
+            dateKey(new Date(e.created_at)) <= workspace.season.ends_on),
       )
       .reduce((s, e) => s + Math.max(0, e.xp_delta), 0);
   }, [workspace.activity, workspace.season]);
@@ -61,8 +69,18 @@ export function LifeRpgPage() {
     Math.round((seasonXp / Math.max(workspace.season?.xp_goal ?? 1, 1)) * 100),
   );
   const unlocked = workspace.achievements.filter((item) => item.unlocked_at);
-  const achievements = workspace.achievements.filter((item) => achievementFilter === "all" || Boolean(item.unlocked_at) === (achievementFilter === "unlocked"));
-  const available = workspace.rewards.filter((item) => item.is_active && !!profile && profile.level >= item.minimum_level && profile.nexus_coins >= item.cost);
+  const achievements = workspace.achievements.filter(
+    (item) =>
+      achievementFilter === "all" ||
+      Boolean(item.unlocked_at) === (achievementFilter === "unlocked"),
+  );
+  const available = workspace.rewards.filter(
+    (item) =>
+      item.is_active &&
+      !!profile &&
+      profile.level >= item.minimum_level &&
+      profile.nexus_coins >= item.cost,
+  );
   const rewards = rewardFilter === "available" ? available : workspace.rewards;
   const week = useMemo(() => {
     const end = civilDate(dateKey());
@@ -74,7 +92,14 @@ export function LifeRpgPage() {
     }
     return Array.from({ length: 7 }, (_, i) => {
       const date = shiftDate(end, i - 6);
-      return { key: dateKey(date), label: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(date), xp: byDay.get(dateKey(date)) ?? 0 };
+      return {
+        key: dateKey(date),
+        label: new Intl.DateTimeFormat("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+          weekday: "short",
+        }).format(date),
+        xp: byDay.get(dateKey(date)) ?? 0,
+      };
     });
   }, [workspace.activity]);
   const weekMax = Math.max(1, ...week.map((day) => day.xp));
@@ -118,18 +143,17 @@ export function LifeRpgPage() {
   function inspect(next: Selection) {
     trigger.current = document.activeElement as HTMLElement;
     setSelection(next);
-    if (window.matchMedia("(max-width:760px)").matches)
-      window.setTimeout(
-        () =>
-          document.querySelector(".rpg-inspector")?.scrollIntoView({
-            behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-              .matches
-              ? "instant"
-              : "smooth",
-            block: "start",
-          }),
-        80,
-      );
+    window.setTimeout(
+      () =>
+        document.querySelector(".rpg-inspector")?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+            .matches
+            ? "instant"
+            : "smooth",
+          block: "start",
+        }),
+      80,
+    );
   }
 
   if (loading) return <PageLoading />;
@@ -175,173 +199,312 @@ export function LifeRpgPage() {
         </div>
       )}
 
-      <OrbitEvolutionMap attributes={workspace.attributes} level={profile?.level ?? 1} selected={selection?.kind==="attribute"?selection.id:null} onSelect={id=>inspect({kind:"attribute",id})}/>
-      <section className="evolution-atlas" aria-label="Mapa de evolução">
-      <div className="evolution-atlas__attributes">
-      <div className="evolution-atlas__heading"><span className="eyebrow">Constelação pessoal</span><h2>Atributos</h2></div>
-      <section className="attribute-grid attribute-grid--rpg">
-        {workspace.attributes.map((attr, index) => (
-          <button
-            className={`attribute-card attribute-card--button tone-${attr.color ?? "slate"} ${selection?.kind === "attribute" && selection.id === attr.id ? "selected" : ""}`}
-            key={attr.id}
-            aria-pressed={
-              selection?.kind === "attribute" && selection.id === attr.id
-            }
-            onClick={() => inspect({ kind: "attribute", id: attr.id })}
-          >
-            <div className="evolution-node" aria-hidden="true"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="23" fill="none" stroke="var(--hairline)" strokeWidth="2" strokeDasharray="2 3"/><circle cx="27" cy="27" r="18" fill="none" stroke="var(--deck-accent)" strokeWidth="3" pathLength="100" strokeDasharray={`${Math.max(0,Math.min(100,(attr.xp%400)/4))} 100`} transform="rotate(-90 27 27)"/></svg><strong>{String(index+1).padStart(2,"0")}</strong></div>
-            <div>
-              <span>
-                {attr.icon && <b className="attribute-symbol">{attr.icon}</b>}
-                {attr.label}
-              </span>
-              <strong>Nv. {attr.level}</strong>
-            </div>
-            <p>{attr.description}</p>
-            <div className="attribute-xp-track">
-              <span style={{ width: `${((attr.xp % 400) / 400) * 100}%` }} />
-            </div>
-            <small>{attr.xp % 400} / 400 XP</small>
-          </button>
-        ))}
-      </section>
-
-      </div>
-      <aside className="evolution-atlas__history">
-      <SurfaceCard eyebrow="Atividade registrada" title="Constelação de progresso" className="rpg-week-card">
-        <div className="rpg-week-summary"><strong>{week.reduce((sum, d) => sum + d.xp, 0).toLocaleString("pt-BR")} XP</strong><span>Ganhos nos últimos 7 dias</span></div>
-        <div className="rpg-week-chart" aria-label="XP ganho por dia">
-          {week.map((d) => <div key={d.key}><strong>{d.xp}</strong><span className="rpg-week-track"><span style={{ height: Math.max(0, d.xp / weekMax * 100) + "%" }} /></span><small>{d.label}</small></div>)}
-        </div>
-        <p className="muted">Histórico carregado, ganhos positivos. Um dia sem XP não representa fracasso nem implica perda de nível.</p>
-      </SurfaceCard>
-      </aside>
-      </section>
-      <RoutineRhythm />
-      <CampaignAtlas />
-      <RewardCatalog />
-      <div className="evolution-atlas__heading"><span className="eyebrow">Jornada / continuidade</span><h2>Temporada e recompensas</h2></div>
-      <section className="split-grid">
-        <SurfaceCard
-          tone="violet"
-          eyebrow="Temporada"
-          title={workspace.season?.name ?? "Nenhuma temporada ativa"}
-        >
-          <div className="ring-row">
-            <ProgressRing
-              value={seasonPct}
-              label="temporada"
-              detail={`${seasonXp} / ${workspace.season?.xp_goal ?? 0} XP`}
-              size="lg"
-            />
-            <div className="journey-notes">
-              <div>
-                <Swords size={16} />
-                <span>
-                  <strong>Objetivo final</strong>
-                  {workspace.season?.boss_name ?? "Sem objetivo cadastrado"}
-                </span>
+      <SectionSwitch
+        label="Life RPG"
+        items={["Evolução", "Campanhas", "Prêmios", "Conquistas"]}
+        value={panel}
+        onChange={(i) => {
+          if (!redeeming) {
+            setSelection(null);
+            setPanel(i);
+          }
+        }}
+      />
+      {panel === 0 && (
+        <>
+          <OrbitEvolutionMap
+            attributes={workspace.attributes}
+            level={profile?.level ?? 1}
+            selected={selection?.kind === "attribute" ? selection.id : null}
+            onSelect={(id) => inspect({ kind: "attribute", id })}
+          />
+          <section className="evolution-atlas" aria-label="Mapa de evolução">
+            <div className="evolution-atlas__attributes">
+              <div className="evolution-atlas__heading">
+                <span className="eyebrow">Constelação pessoal</span>
+                <h2>Atributos</h2>
               </div>
-              <div>
-                <Trophy size={16} />
-                <span>
-                  <strong>Recompensa</strong>
-                  {workspace.season?.final_reward ??
-                    "Sem recompensa cadastrada"}
-                </span>
-              </div>
-              <div>
-                <Zap size={16} />
-                <span>
-                  <strong>Missões concluídas</strong>
-                  {
-                    workspace.activity.filter(
-                      (e) => e.event_type === "mission.completed",
-                    ).length
-                  }{" "}
-                  registradas
-                </span>
-              </div>
+              <section className="attribute-grid attribute-grid--rpg">
+                {workspace.attributes.map((attr, index) => (
+                  <button
+                    className={`attribute-card attribute-card--button tone-${attr.color ?? "slate"} ${selection?.kind === "attribute" && selection.id === attr.id ? "selected" : ""}`}
+                    key={attr.id}
+                    aria-pressed={
+                      selection?.kind === "attribute" &&
+                      selection.id === attr.id
+                    }
+                    onClick={() => inspect({ kind: "attribute", id: attr.id })}
+                  >
+                    <div className="evolution-node" aria-hidden="true">
+                      <svg viewBox="0 0 54 54">
+                        <circle
+                          cx="27"
+                          cy="27"
+                          r="23"
+                          fill="none"
+                          stroke="var(--hairline)"
+                          strokeWidth="2"
+                          strokeDasharray="2 3"
+                        />
+                        <circle
+                          cx="27"
+                          cy="27"
+                          r="18"
+                          fill="none"
+                          stroke="var(--deck-accent)"
+                          strokeWidth="3"
+                          pathLength="100"
+                          strokeDasharray={`${Math.max(0, Math.min(100, (attr.xp % 400) / 4))} 100`}
+                          transform="rotate(-90 27 27)"
+                        />
+                      </svg>
+                      <strong>{String(index + 1).padStart(2, "0")}</strong>
+                    </div>
+                    <div>
+                      <span>
+                        {attr.icon && (
+                          <b className="attribute-symbol">{attr.icon}</b>
+                        )}
+                        {attr.label}
+                      </span>
+                      <strong>Nv. {attr.level}</strong>
+                    </div>
+                    <p>{attr.description}</p>
+                    <div className="attribute-xp-track">
+                      <span
+                        style={{ width: `${((attr.xp % 400) / 400) * 100}%` }}
+                      />
+                    </div>
+                    <small>{attr.xp % 400} / 400 XP</small>
+                  </button>
+                ))}
+              </section>
             </div>
-          </div>
-        </SurfaceCard>
-        <SurfaceCard tone="amber" eyebrow="Coins" title="Recompensas">
-          <div className="rpg-filterbar"><label>Recompensas <select value={rewardFilter} onChange={(e) => setRewardFilter(e.target.value as typeof rewardFilter)}><option value="all">Todas</option><option value="available">Posso resgatar ({available.length})</option></select></label></div>
-          <div className="reward-list">
-            {!rewards.length && (
-              <p className="empty-compact">{rewardFilter === "available" ? "Nenhuma recompensa disponível para o saldo e nível atuais." : "Nenhuma recompensa cadastrada."}</p>
-            )}
-            {rewards.map((reward) => (
-              <button
-                className={`reward-card ${selection?.kind === "reward" && selection.id === reward.id ? "selected" : ""}`}
-                key={reward.id}
-                aria-pressed={
-                  selection?.kind === "reward" && selection.id === reward.id
-                }
-                onClick={() => inspect({ kind: "reward", id: reward.id })}
+            <aside className="evolution-atlas__history">
+              <SurfaceCard
+                eyebrow="Atividade registrada"
+                title="Constelação de progresso"
+                className="rpg-week-card"
               >
-                <span className="reward-icon">
-                  <Award size={16} />
-                </span>
-                <div>
-                  <strong>{reward.name}</strong>
-                  <small>{reward.description}</small>
+                <div className="rpg-week-summary">
+                  <strong>
+                    {week
+                      .reduce((sum, d) => sum + d.xp, 0)
+                      .toLocaleString("pt-BR")}{" "}
+                    XP
+                  </strong>
+                  <span>Ganhos nos últimos 7 dias</span>
                 </div>
-                <span className="reward-cost">
-                  <Coins size={12} />
-                  <span>{reward.cost}</span>
-                </span>
-              </button>
-            ))}
+                <div className="rpg-week-chart" aria-label="XP ganho por dia">
+                  {week.map((d) => (
+                    <div key={d.key}>
+                      <strong>{d.xp}</strong>
+                      <span className="rpg-week-track">
+                        <span
+                          style={{
+                            height: Math.max(0, (d.xp / weekMax) * 100) + "%",
+                          }}
+                        />
+                      </span>
+                      <small>{d.label}</small>
+                    </div>
+                  ))}
+                </div>
+                <p className="muted">
+                  Histórico carregado, ganhos positivos. Um dia sem XP não
+                  representa fracasso nem implica perda de nível.
+                </p>
+              </SurfaceCard>
+            </aside>
+          </section>
+          <details className="station-fold">
+            <summary>Histórico de rotinas</summary>
+            <RoutineRhythm />
+          </details>
+        </>
+      )}
+      <div hidden={panel !== 1}>
+        <CampaignAtlas />
+      </div>
+      <div hidden={panel !== 2}>
+        <RewardCatalog />
+      </div>
+      {(panel === 1 || panel === 2) && (
+        <>
+          <div className="evolution-atlas__heading">
+            <h2>{panel === 1 ? "Temporada" : "Recompensas"}</h2>
           </div>
-        </SurfaceCard>
-      </section>
+          <section>
+            {panel === 1 && (
+              <SurfaceCard
+                tone="violet"
+                eyebrow="Temporada"
+                title={workspace.season?.name ?? "Nenhuma temporada ativa"}
+              >
+                <div className="ring-row">
+                  <ProgressRing
+                    value={seasonPct}
+                    label="temporada"
+                    detail={`${seasonXp} / ${workspace.season?.xp_goal ?? 0} XP`}
+                    size="lg"
+                  />
+                  <div className="journey-notes">
+                    <div>
+                      <Swords size={16} />
+                      <span>
+                        <strong>Objetivo final</strong>
+                        {workspace.season?.boss_name ??
+                          "Sem objetivo cadastrado"}
+                      </span>
+                    </div>
+                    <div>
+                      <Trophy size={16} />
+                      <span>
+                        <strong>Recompensa</strong>
+                        {workspace.season?.final_reward ??
+                          "Sem recompensa cadastrada"}
+                      </span>
+                    </div>
+                    <div>
+                      <Zap size={16} />
+                      <span>
+                        <strong>Missões concluídas</strong>
+                        {
+                          workspace.activity.filter(
+                            (e) => e.event_type === "mission.completed",
+                          ).length
+                        }{" "}
+                        registradas
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </SurfaceCard>
+            )}
+            {panel === 2 && (
+              <SurfaceCard tone="amber" eyebrow="Coins" title="Recompensas">
+                <div className="rpg-filterbar">
+                  <label>
+                    Recompensas{" "}
+                    <select
+                      value={rewardFilter}
+                      onChange={(e) =>
+                        setRewardFilter(e.target.value as typeof rewardFilter)
+                      }
+                    >
+                      <option value="all">Todas</option>
+                      <option value="available">
+                        Posso resgatar ({available.length})
+                      </option>
+                    </select>
+                  </label>
+                </div>
+                <div className="reward-list">
+                  {!rewards.length && (
+                    <p className="empty-compact">
+                      {rewardFilter === "available"
+                        ? "Nenhuma recompensa disponível para o saldo e nível atuais."
+                        : "Nenhuma recompensa cadastrada."}
+                    </p>
+                  )}
+                  {rewards.map((reward) => (
+                    <button
+                      className={`reward-card ${selection?.kind === "reward" && selection.id === reward.id ? "selected" : ""}`}
+                      key={reward.id}
+                      aria-pressed={
+                        selection?.kind === "reward" &&
+                        selection.id === reward.id
+                      }
+                      onClick={() => inspect({ kind: "reward", id: reward.id })}
+                    >
+                      <span className="reward-icon">
+                        <Award size={16} />
+                      </span>
+                      <div>
+                        <strong>{reward.name}</strong>
+                        <small>{reward.description}</small>
+                      </div>
+                      <span className="reward-cost">
+                        <Coins size={12} />
+                        <span>{reward.cost}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </SurfaceCard>
+            )}
+          </section>
+        </>
+      )}
 
       <section
         className={`rpg-detail-workspace ${selection ? "has-inspector" : ""}`}
       >
-        <SurfaceCard
-          tone="violet"
-          eyebrow="Conquistas"
-          title={`${unlocked.length} / ${workspace.achievements.length} desbloqueadas`}
-        >
-          <div className="rpg-filterbar"><label>Conquistas <select value={achievementFilter} onChange={(e) => setAchievementFilter(e.target.value as typeof achievementFilter)}><option value="all">Todas</option><option value="unlocked">Desbloqueadas ({unlocked.length})</option><option value="locked">A descobrir</option></select></label></div>
-          <div className="achievement-grid">
-            {!achievements.length && (
-              <p className="empty-compact">
-                {workspace.achievements.length ? "Nenhuma conquista nesta seleção." : "As conquistas cadastradas aparecem aqui."}
-              </p>
-            )}
-            {achievements.map((item) => (
-              <button
-                className={`achievement-card achievement-card--button ${item.unlocked_at ? "is-unlocked" : ""} ${selection?.kind === "achievement" && selection.id === item.id ? "selected" : ""}`}
-                key={item.id}
-                aria-pressed={
-                  selection?.kind === "achievement" && selection.id === item.id
-                }
-                onClick={() => inspect({ kind: "achievement", id: item.id })}
-              >
-                <span className="achievement-card__icon">
-                  {item.unlocked_at ? (
-                    <CheckCircle2 size={17} />
-                  ) : (
-                    <LockKeyhole size={17} />
-                  )}
-                </span>
-                <div>
-                  <div className="achievement-card__title">
-                    <strong>{item.name}</strong>
-                    <span>{item.rarity}</span>
+        {panel === 3 && (
+          <SurfaceCard
+            tone="violet"
+            eyebrow="Conquistas"
+            title={`${unlocked.length} / ${workspace.achievements.length} desbloqueadas`}
+          >
+            <div className="rpg-filterbar">
+              <label>
+                Conquistas{" "}
+                <select
+                  value={achievementFilter}
+                  onChange={(e) =>
+                    setAchievementFilter(
+                      e.target.value as typeof achievementFilter,
+                    )
+                  }
+                >
+                  <option value="all">Todas</option>
+                  <option value="unlocked">
+                    Desbloqueadas ({unlocked.length})
+                  </option>
+                  <option value="locked">A descobrir</option>
+                </select>
+              </label>
+            </div>
+            <div className="achievement-grid">
+              {!achievements.length && (
+                <p className="empty-compact">
+                  {workspace.achievements.length
+                    ? "Nenhuma conquista nesta seleção."
+                    : "As conquistas cadastradas aparecem aqui."}
+                </p>
+              )}
+              {achievements.map((item) => (
+                <button
+                  className={`achievement-card achievement-card--button ${item.unlocked_at ? "is-unlocked" : ""} ${selection?.kind === "achievement" && selection.id === item.id ? "selected" : ""}`}
+                  key={item.id}
+                  aria-pressed={
+                    selection?.kind === "achievement" &&
+                    selection.id === item.id
+                  }
+                  onClick={() => inspect({ kind: "achievement", id: item.id })}
+                >
+                  <span className="achievement-card__icon">
+                    {item.unlocked_at ? (
+                      <CheckCircle2 size={17} />
+                    ) : (
+                      <LockKeyhole size={17} />
+                    )}
+                  </span>
+                  <div>
+                    <div className="achievement-card__title">
+                      <strong>{item.name}</strong>
+                      <span>{item.rarity}</span>
+                    </div>
+                    <p>{item.criteria}</p>
+                    <small>
+                      +{item.xp_reward} XP · +{item.coin_reward} coins
+                    </small>
                   </div>
-                  <p>{item.criteria}</p>
-                  <small>
-                    +{item.xp_reward} XP · +{item.coin_reward} coins
-                  </small>
-                </div>
-              </button>
-            ))}
-          </div>
-        </SurfaceCard>
+                </button>
+              ))}
+            </div>
+          </SurfaceCard>
+        )}
 
         {selection && (
           <aside className="rpg-inspector">
@@ -441,7 +604,9 @@ export function LifeRpgPage() {
                 <button
                   className="primary-button"
                   disabled={
-                    redeeming || !selectedReward.is_active || !profile ||
+                    redeeming ||
+                    !selectedReward.is_active ||
+                    !profile ||
                     (profile?.nexus_coins ?? 0) < selectedReward.cost ||
                     (profile?.level ?? 1) < selectedReward.minimum_level
                   }
@@ -450,11 +615,13 @@ export function LifeRpgPage() {
                   <Award size={15} />
                   {redeeming
                     ? "Resgatando…"
-                    : !selectedReward.is_active ? "Recompensa inativa"
-                    : !profile ? "Perfil indisponível"
-                    : (profile?.nexus_coins ?? 0) < selectedReward.cost
-                      ? "Coins insuficientes"
-                      : "Resgatar recompensa"}
+                    : !selectedReward.is_active
+                      ? "Recompensa inativa"
+                      : !profile
+                        ? "Perfil indisponível"
+                        : (profile?.nexus_coins ?? 0) < selectedReward.cost
+                          ? "Coins insuficientes"
+                          : "Resgatar recompensa"}
                 </button>
               </SurfaceCard>
             )}

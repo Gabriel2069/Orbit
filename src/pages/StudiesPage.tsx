@@ -1,3 +1,4 @@
+import { SectionSwitch } from "../components/SectionSwitch";
 import { OrbitStationArt } from "../components/OrbitStationArt";
 import { StellarSpark } from "../components/CosmicEnvironment";
 import {
@@ -74,6 +75,12 @@ function daysUntil(event: AcademicEvent) {
 }
 
 export function StudiesPage() {
+  const [panel, setPanel] = useState(() =>
+    new URLSearchParams(window.location.search).get("view") === "horarios"
+      ? 1
+      : 0,
+  );
+
   const { workspace, loading, error, refresh } = useNexus();
   const currentWeekday = civilDate(dateKey()).getUTCDay();
   const [selectedDay, setSelectedDay] = useState(() => currentWeekday);
@@ -140,7 +147,10 @@ export function StudiesPage() {
         .slice(0, 5)
     : [];
   const studyNow =
-    context.suggestion.kind === "focus" ? context.suggestion : null;
+    context.suggestion.kind === "focus" &&
+    /estud|revis|prova|aula|exercício|leitura/i.test(context.suggestion.title)
+      ? context.suggestion
+      : null;
 
   function inspectEvent(event: AcademicEvent) {
     setSelectedEventId(event.id);
@@ -158,8 +168,11 @@ export function StudiesPage() {
 
   return (
     <div className="page-stack studies-page studies-page--consultable">
-      <section className="orbital-heading academic-hero orbit-station-heading" data-station="studies">
-        <OrbitStationArt station="studies"/>
+      <section
+        className="orbital-heading academic-hero orbit-station-heading"
+        data-station="studies"
+      >
+        <OrbitStationArt station="studies" />
         <div>
           <span className="eyebrow">Escola e estudos</span>
           <h1>
@@ -206,372 +219,403 @@ export function StudiesPage() {
         </SurfaceCard>
       )}
 
-      <RecallStudio />
-      <div className="academic-observatory">
-      <div className="academic-observatory__main">
-      <div className="academic-register-heading"><span className="eyebrow">Observatório / horários</span><h2>Trajetória acadêmica</h2></div>
-      <section className="academic-layout">
-        <SurfaceCard
-          className="academic-timetable"
-          tone="blue"
-          eyebrow="Horários"
-          title="Grade da semana"
-        >
-          <div
-            className="academic-day-tabs"
-            role="tablist"
-            aria-label="Dia da semana"
-          >
-            {days.map((day) => (
-              <button
-                key={day.id}
-                role="tab"
-                aria-label={day.label}
-                id={`academic-tab-${day.id}`}
-                aria-controls="academic-day-panel"
-                aria-selected={selectedDay === day.id}
-                tabIndex={selectedDay === day.id ? 0 : -1}
-                className={selectedDay === day.id ? "active" : ""}
-                onClick={() => setSelectedDay(day.id)}
-                onKeyDown={(e) => {
-                  const index = days.findIndex((d) => d.id === day.id);
-                  const next =
-                    e.key === "ArrowRight"
-                      ? (index + 1) % days.length
-                      : e.key === "ArrowLeft"
-                        ? (index + days.length - 1) % days.length
-                        : e.key === "Home"
-                          ? 0
-                          : e.key === "End"
-                            ? days.length - 1
-                            : null;
-                  if (next === null) return;
-                  e.preventDefault();
-                  setSelectedDay(days[next].id);
-                  document
-                    .getElementById(`academic-tab-${days[next].id}`)
-                    ?.focus();
-                }}
-              >
-                <span>{day.short}</span>
-                <small>{day.label}</small>
-              </button>
-            ))}
+      <SectionSwitch
+        label="Área de estudos"
+        items={["Revisar", "Horários", "Eventos"]}
+        value={panel}
+        onChange={setPanel}
+      />
+      <div hidden={panel !== 0}>
+        <RecallStudio />
+      </div>
+      <div className="academic-observatory" data-panel={panel}>
+        <div className="academic-observatory__main">
+          <div className="academic-register-heading">
+            <span className="eyebrow">Observatório / horários</span>
+            <h2>Trajetória acadêmica</h2>
           </div>
-          <div
-            role="tabpanel"
-            id="academic-day-panel"
-            aria-labelledby={`academic-tab-${selectedDay}`}
-            tabIndex={0}
-          >
-            <div className="academic-day-heading">
-              <div>
-                <span className="eyebrow">
-                  {days.find((day) => day.id === selectedDay)?.label}
-                </span>
-                <h3>{classes.length} aulas</h3>
-              </div>
-              {selectedDay === currentWeekday && (
-                <span className="academic-today-chip">Hoje</span>
-              )}
-            </div>
-            <div className="academic-class-list">
-              {classes.map((item, index) => (
-                <article className="academic-class-row" key={item.id}>
-                  <div className="academic-time">
-                    <strong>{displayTime(item.start_time)}</strong>
-                    <small>
-                      {item.end_time ? displayTime(item.end_time) : ""}
-                    </small>
-                  </div>
-                  <span className="academic-line">
-                    <i />
-                    {index < classes.length - 1 && <b />}
-                  </span>
-                  <div className="academic-class-copy">
-                    <strong>{item.subject}</strong>
-                    <small>Aula regular</small>
-                  </div>
-                </article>
-              ))}
-              {!classes.length && (
-                <div className="empty-compact">
-                  <BookOpen size={16} />
-                  Sem aulas regulares neste dia.
-                </div>
-              )}
-            </div>
-            {extras.length > 0 && (
-              <div className="academic-extras">
-                <span className="eyebrow">Blocos do dia</span>
-                {extras.map((item) => (
-                  <article key={item.id}>
-                    <span
-                      className={`academic-extra-icon academic-extra-icon--${item.schedule_type}`}
-                    >
-                      <Beaker size={14} />
-                    </span>
-                    <div>
-                      <strong>{item.subject}</strong>
-                      <small>
-                        <Clock3 size={11} />
-                        {displayTime(item.start_time)}
-                        {item.end_time ? `–${displayTime(item.end_time)}` : ""}
-                        {item.note ? ` · ${item.note}` : ""}
-                      </small>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </SurfaceCard>
-
-        <aside className="academic-side">
-          <SurfaceCard
-            tone="violet"
-            eyebrow="Rotina semanal"
-            title="Blocos de estudo"
-          >
-            <div className="academic-rules">
-              {schedule
-                .filter((item) => item.schedule_type !== "class")
-                .sort(
-                  (a, b) =>
-                    ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) ||
-                    a.start_time.localeCompare(b.start_time),
-                )
-                .map((item) => (
-                  <div key={item.id}>
-                    <span>
-                      {days.find((day) => day.id === item.weekday)?.label} ·{" "}
-                      {displayTime(item.start_time)}
-                    </span>
-                    <strong>{item.subject}</strong>
-                    {item.note && <small>{item.note}</small>}
-                  </div>
-                ))}
-              {!schedule.some((item) => item.schedule_type !== "class") && (
-                <p className="panel-copy">
-                  Nenhum bloco de estudo cadastrado. Você pode começar com uma
-                  missão de preparação.
-                </p>
-              )}
-            </div>
-            <button
-              className="text-button"
-              onClick={() => navigate("/calendario")}
-            >
-              Consultar calendário <ArrowRight size={14} />
-            </button>
-          </SurfaceCard>
-        </aside>
-      </section>
-
-      <section
-        className={`academic-events-workspace ${selectedEvent ? "has-inspector" : ""}`}
-      >
-        <SurfaceCard
-          tone="cyan"
-          eyebrow="Calendário"
-          title="Próximos eventos"
-          action={
-            <span className="surface-chip">
-              <CalendarClock size={12} />
-              <span>{upcoming.length}</span>
-            </span>
-          }
-        >
-          <div className="academic-event-list">
-            {upcoming.map((event, index) => (
-              <button
-                className={`academic-event academic-event--button ${index === 0 ? "academic-event--next" : ""} ${selectedEventId === event.id ? "selected" : ""}`}
-                id={`academic-event-${event.id}`}
-                key={event.id}
-                aria-pressed={selectedEventId === event.id}
-                onClick={() => inspectEvent(event)}
-              >
-                <div className="academic-event__date">
-                  <strong>
-                    {eventDate(event)?.toLocaleDateString("pt-BR", {
-                      day: "2-digit",
-                      timeZone: "America/Sao_Paulo",
-                    })}
-                  </strong>
-                  <span>
-                    {eventDate(event)
-                      ?.toLocaleDateString("pt-BR", {
-                        month: "short",
-                        timeZone: "America/Sao_Paulo",
-                      })
-                      .replace(".", "")}
-                  </span>
-                </div>
-                <div className="academic-event__body">
-                  <div>
-                    <span
-                      className={`academic-status academic-status--${event.status.toLowerCase()}`}
-                    >
-                      {event.status}
-                    </span>
-                    {event.format && (
-                      <span className="academic-format">{event.format}</span>
-                    )}
-                  </div>
-                  <strong>{event.title}</strong>
-                  <small>
-                    {eventWhen(event)}
-                    {event.note ? ` · ${event.note}` : ""}
-                  </small>
-                </div>
-                <ArrowRight size={15} />
-              </button>
-            ))}
-            {!upcoming.length && (
-              <div className="empty-compact">
-                Nenhum compromisso acadêmico futuro cadastrado.
-              </div>
-            )}
-          </div>
-        </SurfaceCard>
-
-        {selectedEvent && (
-          <aside
-            className="academic-event-inspector"
-            tabIndex={-1}
-            aria-label="Detalhes do evento"
-          >
-            <SurfaceCard tone="amber" className="entity-inspector">
-              <div className="entity-inspector__header">
-                <div>
-                  <span className="eyebrow">Evento acadêmico</span>
-                  <h2>{selectedEvent.title}</h2>
-                </div>
-                <button
-                  className="icon-button"
-                  aria-label="Fechar evento"
-                  onClick={() => {
-                    setSelectedEventId(null);
-                    requestAnimationFrame(() =>
-                      document
-                        .getElementById(`academic-event-${selectedEventId}`)
-                        ?.focus(),
-                    );
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <div className="entity-inspector__meta">
-                <span>{eventWhen(selectedEvent)}</span>
-                {daysUntil(selectedEvent) !== null && (
-                  <span>{daysUntil(selectedEvent)} dias</span>
-                )}
-                {selectedEvent.format && <span>{selectedEvent.format}</span>}
-              </div>
-              {selectedEvent.note && (
-                <p className="panel-copy">{selectedEvent.note}</p>
-              )}
-              <div className="entity-inspector__actions">
-                <button
-                  className="primary-button"
-                  onClick={() =>
-                    emitUI("quickAdd", {
-                      type: "mission",
-                      dueDate: eventIso(selectedEvent),
-                      title: `Preparar ${selectedEvent.title}`,
-                    })
-                  }
-                >
-                  <Plus size={15} />
-                  Criar preparação
-                </button>
-                <button
-                  className="secondary-button"
-                  onClick={() =>
-                    navigate(`/calendario?date=${eventIso(selectedEvent)}`)
-                  }
-                >
-                  <CalendarClock size={15} />
-                  Ver dia
-                </button>
-              </div>
-            </SurfaceCard>
+          <section className="academic-layout">
             <SurfaceCard
-              tone="violet"
-              eyebrow="Possíveis relações"
-              title="Missões para preparar"
+              className="academic-timetable"
+              tone="blue"
+              eyebrow="Horários"
+              title="Grade da semana"
             >
-              <p className="panel-copy">
-                Sugestões pelo título do evento; confira a relação antes de
-                começar.
-              </p>
-              <div className="project-linked-missions">
-                {relevantMissions.map((mission) => (
+              <div
+                className="academic-day-tabs"
+                role="tablist"
+                aria-label="Dia da semana"
+              >
+                {days.map((day) => (
                   <button
-                    key={mission.id}
-                    onClick={() =>
-                      navigate(
-                        `/foco?minutes=${mission.duration_minutes ?? 45}&mission=${mission.id}`,
-                      )
-                    }
+                    key={day.id}
+                    role="tab"
+                    aria-label={day.label}
+                    id={`academic-tab-${day.id}`}
+                    aria-controls="academic-day-panel"
+                    aria-selected={selectedDay === day.id}
+                    tabIndex={selectedDay === day.id ? 0 : -1}
+                    className={selectedDay === day.id ? "active" : ""}
+                    onClick={() => setSelectedDay(day.id)}
+                    onKeyDown={(e) => {
+                      const index = days.findIndex((d) => d.id === day.id);
+                      const next =
+                        e.key === "ArrowRight"
+                          ? (index + 1) % days.length
+                          : e.key === "ArrowLeft"
+                            ? (index + days.length - 1) % days.length
+                            : e.key === "Home"
+                              ? 0
+                              : e.key === "End"
+                                ? days.length - 1
+                                : null;
+                      if (next === null) return;
+                      e.preventDefault();
+                      setSelectedDay(days[next].id);
+                      document
+                        .getElementById(`academic-tab-${days[next].id}`)
+                        ?.focus();
+                    }}
                   >
-                    <span
-                      className={`rank-chip rank-${mission.rank.toLowerCase()}`}
-                    >
-                      {mission.rank}
-                    </span>
-                    <div>
-                      <strong>{mission.title}</strong>
-                      <small>
-                        {mission.status} · {mission.duration_minutes ?? 45} min
-                      </small>
-                    </div>
-                    <Crosshair size={14} />
+                    <span>{day.short}</span>
+                    <small>{day.label}</small>
                   </button>
                 ))}
-                {!relevantMissions.length && (
-                  <div className="empty-compact">
-                    Nenhuma missão identificada pelo título. Crie uma preparação
-                    apenas se ela realmente precisar existir.
+              </div>
+              <div
+                role="tabpanel"
+                id="academic-day-panel"
+                aria-labelledby={`academic-tab-${selectedDay}`}
+                tabIndex={0}
+              >
+                <div className="academic-day-heading">
+                  <div>
+                    <span className="eyebrow">
+                      {days.find((day) => day.id === selectedDay)?.label}
+                    </span>
+                    <h3>{classes.length} aulas</h3>
+                  </div>
+                  {selectedDay === currentWeekday && (
+                    <span className="academic-today-chip">Hoje</span>
+                  )}
+                </div>
+                <div className="academic-class-list">
+                  {classes.map((item, index) => (
+                    <article className="academic-class-row" key={item.id}>
+                      <div className="academic-time">
+                        <strong>{displayTime(item.start_time)}</strong>
+                        <small>
+                          {item.end_time ? displayTime(item.end_time) : ""}
+                        </small>
+                      </div>
+                      <span className="academic-line">
+                        <i />
+                        {index < classes.length - 1 && <b />}
+                      </span>
+                      <div className="academic-class-copy">
+                        <strong>{item.subject}</strong>
+                        <small>Aula regular</small>
+                      </div>
+                    </article>
+                  ))}
+                  {!classes.length && (
+                    <div className="empty-compact">
+                      <BookOpen size={16} />
+                      Sem aulas regulares neste dia.
+                    </div>
+                  )}
+                </div>
+                {extras.length > 0 && (
+                  <div className="academic-extras">
+                    <span className="eyebrow">Blocos do dia</span>
+                    {extras.map((item) => (
+                      <article key={item.id}>
+                        <span
+                          className={`academic-extra-icon academic-extra-icon--${item.schedule_type}`}
+                        >
+                          <Beaker size={14} />
+                        </span>
+                        <div>
+                          <strong>{item.subject}</strong>
+                          <small>
+                            <Clock3 size={11} />
+                            {displayTime(item.start_time)}
+                            {item.end_time
+                              ? `–${displayTime(item.end_time)}`
+                              : ""}
+                            {item.note ? ` · ${item.note}` : ""}
+                          </small>
+                        </div>
+                      </article>
+                    ))}
                   </div>
                 )}
               </div>
             </SurfaceCard>
-          </aside>
-        )}
-      </section>
-      </div>
-      <aside className="academic-observatory__readout" aria-label="Indicadores acadêmicos">
-        <div className="academic-register-heading"><span className="eyebrow">Leitura / registros</span><h2>Horizonte</h2></div>
-      <section className="academic-metrics">
-        <SurfaceCard tone="blue">
-          <span>Aulas na semana</span>
-          <strong>
-            {schedule.filter((item) => item.schedule_type === "class").length}
-          </strong>
-          <small>horários cadastrados</small>
-        </SurfaceCard>
-        <SurfaceCard tone="violet">
-          <span>Plantões e blocos</span>
-          <strong>
-            {schedule.filter((item) => item.schedule_type !== "class").length}
-          </strong>
-          <small>fora da grade regular</small>
-        </SurfaceCard>
-        <SurfaceCard tone="green">
-          <span>Eventos concluídos</span>
-          <strong>{completedEvents}</strong>
-          <small>no histórico cadastrado</small>
-        </SurfaceCard>
-        <SurfaceCard tone="amber">
-          <span>Próximo evento</span>
-          <strong>{nextEvent ? daysUntil(nextEvent) : "—"}</strong>
-          <small>{nextEvent ? "dias restantes" : "sem evento próximo"}</small>
-        </SurfaceCard>
-      </section>
 
-      </aside>
+            <aside className="academic-side">
+              <SurfaceCard
+                tone="violet"
+                eyebrow="Rotina semanal"
+                title="Blocos de estudo"
+              >
+                <div className="academic-rules">
+                  {schedule
+                    .filter((item) => item.schedule_type !== "class")
+                    .sort(
+                      (a, b) =>
+                        ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) ||
+                        a.start_time.localeCompare(b.start_time),
+                    )
+                    .map((item) => (
+                      <div key={item.id}>
+                        <span>
+                          {days.find((day) => day.id === item.weekday)?.label} ·{" "}
+                          {displayTime(item.start_time)}
+                        </span>
+                        <strong>{item.subject}</strong>
+                        {item.note && <small>{item.note}</small>}
+                      </div>
+                    ))}
+                  {!schedule.some((item) => item.schedule_type !== "class") && (
+                    <p className="panel-copy">
+                      Nenhum bloco de estudo cadastrado. Você pode começar com
+                      uma missão de preparação.
+                    </p>
+                  )}
+                </div>
+                <button
+                  className="text-button"
+                  onClick={() => navigate("/calendario")}
+                >
+                  Consultar calendário <ArrowRight size={14} />
+                </button>
+              </SurfaceCard>
+            </aside>
+          </section>
+
+          <section
+            className={`academic-events-workspace ${selectedEvent ? "has-inspector" : ""}`}
+          >
+            <SurfaceCard
+              tone="cyan"
+              eyebrow="Calendário"
+              title="Próximos eventos"
+              action={
+                <span className="surface-chip">
+                  <CalendarClock size={12} />
+                  <span>{upcoming.length}</span>
+                </span>
+              }
+            >
+              <div className="academic-event-list">
+                {upcoming.map((event, index) => (
+                  <button
+                    className={`academic-event academic-event--button ${index === 0 ? "academic-event--next" : ""} ${selectedEventId === event.id ? "selected" : ""}`}
+                    id={`academic-event-${event.id}`}
+                    key={event.id}
+                    aria-pressed={selectedEventId === event.id}
+                    onClick={() => inspectEvent(event)}
+                  >
+                    <div className="academic-event__date">
+                      <strong>
+                        {eventDate(event)?.toLocaleDateString("pt-BR", {
+                          day: "2-digit",
+                          timeZone: "America/Sao_Paulo",
+                        })}
+                      </strong>
+                      <span>
+                        {eventDate(event)
+                          ?.toLocaleDateString("pt-BR", {
+                            month: "short",
+                            timeZone: "America/Sao_Paulo",
+                          })
+                          .replace(".", "")}
+                      </span>
+                    </div>
+                    <div className="academic-event__body">
+                      <div>
+                        <span
+                          className={`academic-status academic-status--${event.status.toLowerCase()}`}
+                        >
+                          {event.status}
+                        </span>
+                        {event.format && (
+                          <span className="academic-format">
+                            {event.format}
+                          </span>
+                        )}
+                      </div>
+                      <strong>{event.title}</strong>
+                      <small>
+                        {eventWhen(event)}
+                        {event.note ? ` · ${event.note}` : ""}
+                      </small>
+                    </div>
+                    <ArrowRight size={15} />
+                  </button>
+                ))}
+                {!upcoming.length && (
+                  <div className="empty-compact">
+                    Nenhum compromisso acadêmico futuro cadastrado.
+                  </div>
+                )}
+              </div>
+            </SurfaceCard>
+
+            {selectedEvent && (
+              <aside
+                className="academic-event-inspector"
+                tabIndex={-1}
+                aria-label="Detalhes do evento"
+              >
+                <SurfaceCard tone="amber" className="entity-inspector">
+                  <div className="entity-inspector__header">
+                    <div>
+                      <span className="eyebrow">Evento acadêmico</span>
+                      <h2>{selectedEvent.title}</h2>
+                    </div>
+                    <button
+                      className="icon-button"
+                      aria-label="Fechar evento"
+                      onClick={() => {
+                        setSelectedEventId(null);
+                        requestAnimationFrame(() =>
+                          document
+                            .getElementById(`academic-event-${selectedEventId}`)
+                            ?.focus(),
+                        );
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <div className="entity-inspector__meta">
+                    <span>{eventWhen(selectedEvent)}</span>
+                    {daysUntil(selectedEvent) !== null && (
+                      <span>{daysUntil(selectedEvent)} dias</span>
+                    )}
+                    {selectedEvent.format && (
+                      <span>{selectedEvent.format}</span>
+                    )}
+                  </div>
+                  {selectedEvent.note && (
+                    <p className="panel-copy">{selectedEvent.note}</p>
+                  )}
+                  <div className="entity-inspector__actions">
+                    <button
+                      className="primary-button"
+                      onClick={() =>
+                        emitUI("quickAdd", {
+                          type: "mission",
+                          dueDate: eventIso(selectedEvent),
+                          title: `Preparar ${selectedEvent.title}`,
+                        })
+                      }
+                    >
+                      <Plus size={15} />
+                      Criar preparação
+                    </button>
+                    <button
+                      className="secondary-button"
+                      onClick={() =>
+                        navigate(`/calendario?date=${eventIso(selectedEvent)}`)
+                      }
+                    >
+                      <CalendarClock size={15} />
+                      Ver dia
+                    </button>
+                  </div>
+                </SurfaceCard>
+                <SurfaceCard
+                  tone="violet"
+                  eyebrow="Possíveis relações"
+                  title="Missões para preparar"
+                >
+                  <p className="panel-copy">
+                    Sugestões pelo título do evento; confira a relação antes de
+                    começar.
+                  </p>
+                  <div className="project-linked-missions">
+                    {relevantMissions.map((mission) => (
+                      <button
+                        key={mission.id}
+                        onClick={() =>
+                          navigate(
+                            `/foco?minutes=${mission.duration_minutes ?? 45}&mission=${mission.id}`,
+                          )
+                        }
+                      >
+                        <span
+                          className={`rank-chip rank-${mission.rank.toLowerCase()}`}
+                        >
+                          {mission.rank}
+                        </span>
+                        <div>
+                          <strong>{mission.title}</strong>
+                          <small>
+                            {mission.status} · {mission.duration_minutes ?? 45}{" "}
+                            min
+                          </small>
+                        </div>
+                        <Crosshair size={14} />
+                      </button>
+                    ))}
+                    {!relevantMissions.length && (
+                      <div className="empty-compact">
+                        Nenhuma missão identificada pelo título. Crie uma
+                        preparação apenas se ela realmente precisar existir.
+                      </div>
+                    )}
+                  </div>
+                </SurfaceCard>
+              </aside>
+            )}
+          </section>
+        </div>
+        <aside
+          className="academic-observatory__readout"
+          aria-label="Indicadores acadêmicos"
+        >
+          <div className="academic-register-heading">
+            <span className="eyebrow">Leitura / registros</span>
+            <h2>Horizonte</h2>
+          </div>
+          <section className="academic-metrics">
+            <SurfaceCard tone="blue">
+              <span>Aulas na semana</span>
+              <strong>
+                {
+                  schedule.filter((item) => item.schedule_type === "class")
+                    .length
+                }
+              </strong>
+              <small>horários cadastrados</small>
+            </SurfaceCard>
+            <SurfaceCard tone="violet">
+              <span>Plantões e blocos</span>
+              <strong>
+                {
+                  schedule.filter((item) => item.schedule_type !== "class")
+                    .length
+                }
+              </strong>
+              <small>fora da grade regular</small>
+            </SurfaceCard>
+            <SurfaceCard tone="green">
+              <span>Eventos concluídos</span>
+              <strong>{completedEvents}</strong>
+              <small>no histórico cadastrado</small>
+            </SurfaceCard>
+            <SurfaceCard tone="amber">
+              <span>Próximo evento</span>
+              <strong>{nextEvent ? daysUntil(nextEvent) : "—"}</strong>
+              <small>
+                {nextEvent ? "dias restantes" : "sem evento próximo"}
+              </small>
+            </SurfaceCard>
+          </section>
+        </aside>
       </div>
     </div>
   );

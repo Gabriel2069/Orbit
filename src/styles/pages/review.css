@@ -229,3 +229,16 @@
 .review-recalibration .review-context-signal{background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--violet) 15%,transparent),transparent 65%),var(--orbit-glass);box-shadow:var(--orbit-reflex);}
 .review-journal .review-form-stack{background:var(--material);box-shadow:var(--orbit-reflex);}
 .review-journal-heading h2{font-weight:620;letter-spacing:-.035em;}
+
+.review-page .review-journal[data-panel] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.review-journal[data-panel="0"] .review-diagnostics,
+.review-journal[data-panel="1"] .review-form-stack {
+  display: none;
+}
+.review-journal[data-panel="1"] .review-diagnostics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  position: static;
+}

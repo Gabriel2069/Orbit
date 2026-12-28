@@ -463,3 +463,35 @@
 .today-energy-gauge>div strong{font-weight:620;font-variant-numeric:tabular-nums;}
 .atlas-shell .today-header h1{font-weight:620;}
 .trajectory-desk{gap:16px;}
+
+.trajectory-desk[data-panel] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.trajectory-desk[data-panel="0"] .today-context-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+.trajectory-desk[data-panel="1"] .trajectory-desk__side {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.trajectory-desk[data-panel="3"],
+.trajectory-desk[data-panel="1"] .trajectory-desk__main,
+.trajectory-desk:not([data-panel="1"]) .trajectory-desk__side,
+.trajectory-desk[data-panel="2"] :is(.today-context-grid, .today-flow-grid),
+.today-page .today-small-loop[data-visible="false"] {
+  display: none;
+}
+.today-page .trajectory-desk[data-panel="0"] .trajectory-desk__main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+}
+.today-page .trajectory-desk .today-now-card {
+  min-height: 0;
+  gap: 10px;
+}
+.today-page .today-now-card .today-now-meta:empty {
+  display: none;
+}

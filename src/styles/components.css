@@ -9320,3 +9320,158 @@ html[data-theme="light"] .nex-cinematic{--hud-line:color-mix(in srgb,var(--blue)
 @media(max-width:650px){.orbit-settings-window{max-height:calc(100dvh - 24px);width:calc(100vw - 16px);border-radius:18px;}.orbit-settings-layout{display:flex;flex-direction:column;min-block-size:0;}.orbit-settings-navigation{flex-direction:row;overflow-x:auto;flex:none;border-right:0;border-bottom:1px solid var(--orbit-edge);padding:7px;scrollbar-width:thin;}.orbit-settings-navigation>button{flex:none;white-space:nowrap;font-size:11px;min-height:34px;gap:5px;}.orbit-settings-navigation>button>span{width:23px;height:23px;}.orbit-settings-nav-foot{display:none;}.orbit-settings-content{padding:13px;gap:10px;}.orbit-settings-titlebar{padding:11px 13px;}.orbit-settings-row{gap:8px;}.orbit-settings-group{padding:9px 11px;}.orbit-settings-row__control :is(button,a){white-space:normal;}.orbit-settings-footer{padding:9px 12px;}}
 @media(prefers-reduced-motion:reduce){.orbit-settings-window,.orbit-settings-content{animation:none;}.orbit-settings-toggle i,.orbit-settings-navigation>button{transition:none;}}
 @media(prefers-reduced-transparency:reduce){.orbit-settings-window{background:var(--panel);border-color:var(--orbit-edge);}}
+
+/* Station titles stay adjacent to their actions, above the working surface. */
+.atlas-shell .page-stack > .orbit-station-heading {
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: 14px;
+  padding: 2px 4px 8px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.atlas-shell .page-stack > .orbit-station-heading::after,
+.atlas-shell .page-stack > .orbit-station-heading::before {
+  display: none;
+}
+.atlas-shell .page-stack > .orbit-station-heading h1 {
+  font-size: clamp(26px, 2.3vw, 36px);
+  margin: 2px 0;
+}
+.atlas-shell .page-stack > .orbit-station-heading p {
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 3px 0;
+  color: var(--muted);
+}
+.atlas-shell .page-stack > .orbit-station-heading .orbit-station-art {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .atlas-shell .page-stack > .orbit-station-heading {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 1px 0;
+  }
+  .atlas-shell .page-stack > .orbit-station-heading p,
+  .atlas-shell .page-stack > .orbit-station-heading .eyebrow {
+    display: none;
+  }
+  .atlas-shell
+    .page-stack
+    > .orbit-station-heading
+    > :is(
+      button,
+      .today-score,
+      .finance-hero__status,
+      .orbital-heading__status,
+      .page-hero__badge,
+      .academic-hero__summary,
+      .view-switcher
+    ) {
+    grid-column: 1/-1;
+    justify-self: stretch;
+    max-width: none;
+    min-height: 44px;
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .atlas-shell .page-stack > .orbit-station-heading > button {
+    justify-content: center;
+  }
+  .atlas-shell .page-stack > .orbit-station-heading .today-score strong {
+    font-size: 19px;
+  }
+  .atlas-shell .page-stack {
+    gap: 12px;
+  }
+  .atlas-shell
+    .page-content
+    :is(
+      input:not([type="checkbox"], [type="range"], [type="radio"]),
+      textarea,
+      select
+    ) {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .atlas-shell
+    .page-stack
+    :is(.icon-button, .text-button, .view-switcher button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.section-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--orbit-edge);
+  background: var(--orbit-face);
+  border-radius: 15px;
+  padding: 4px;
+  gap: 3px;
+}
+.section-switch button {
+  flex: auto;
+  min-height: 38px;
+  color: var(--muted);
+  padding: 6px 16px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 550;
+  background: none;
+  border-radius: 11px;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.section-switch [aria-pressed="true"] {
+  background: var(--orbit-selection);
+  box-shadow: var(--orbit-reflex);
+  color: var(--text);
+}
+.section-switch button:hover {
+  color: var(--blue);
+}
+.station-fold {
+  min-width: 0;
+  border-block: 1px solid var(--hairline);
+  padding: 2px 0;
+}
+.station-fold > summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 550;
+  font-size: 14px;
+  padding: 13px 4px;
+  min-height: 44px;
+}
+.station-fold[open] > summary {
+  margin-bottom: 8px;
+}
+.station-fold[open] {
+  padding-bottom: 12px;
+}
+@media (max-width: 760px) {
+  .section-switch {
+    width: 100%;
+  }
+  .section-switch button {
+    font-size: 13px;
+    padding: 6px 7px;
+    min-height: 44px;
+  }
+  .atlas-shell .page-stack > .orbit-station-heading > button.primary-button {
+    justify-content: center;
+  }
+}

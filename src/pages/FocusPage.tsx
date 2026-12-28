@@ -69,6 +69,7 @@ export function FocusPage() {
     }
     return null;
   }, [storageKey]);
+  const [custom, setCustom] = useState("");
   const [minutes, setMinutes] = useState(restored?.minutes ?? initial.minutes);
   const [session, setSession] = useState<FocusSession | null>(
     restored?.session ?? null,
@@ -229,8 +230,11 @@ export function FocusPage() {
   if (loading && !active) return <PageLoading />;
   return (
     <div className="page-stack focus-page">
-      <section className="orbital-heading orbit-station-heading" data-station="focus">
-        <OrbitStationArt station="focus"/>
+      <section
+        className="orbital-heading orbit-station-heading"
+        data-station="focus"
+      >
+        <OrbitStationArt station="focus" />
         <div>
           <span className="eyebrow">Um bloco por vez</span>
           <h1>
@@ -252,99 +256,152 @@ export function FocusPage() {
       )}
       <section className="focus-layout concentration-chamber">
         <SurfaceCard tone="indigo" className="focus-console">
-          <div className="concentration-chamber__caption"><span className="eyebrow">Sessão de foco</span><span>{running ? "Em execução" : active ? "Pausada" : "Preparação"}</span></div>
-          <div className="orbit-focus-setup"><span className="eyebrow">Duração</span><div className="focus-modes">
-            {[...new Set([25, 45, 60, 90, minutes])]
-              .sort((a, b) => a - b)
-              .map((value) => (
+          <div className="concentration-chamber__caption">
+            <span className="eyebrow">Sessão de foco</span>
+            <span>
+              {running ? "Em execução" : active ? "Pausada" : "Preparação"}
+            </span>
+          </div>
+          <div className="orbit-focus-setup">
+            <span className="eyebrow">Duração</span>
+            <div className="focus-modes">
+              {[...new Set([25, 45, 60, 90, minutes])]
+                .sort((a, b) => a - b)
+                .map((value) => (
+                  <button
+                    key={value}
+                    disabled={active || busy || Boolean(workspaceError)}
+                    aria-pressed={minutes === value}
+                    className={minutes === value ? "active" : ""}
+                    onClick={() => setMinutes(value)}
+                  >
+                    {value} min
+                  </button>
+                ))}
+            </div>
+            <details className="custom-focus">
+              <summary>Outra duração</summary>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!active && !busy && validFocusMinutes(Number(custom))) {
+                    setMinutes(Number(custom));
+                    event.currentTarget
+                      .closest("details")
+                      ?.removeAttribute("open");
+                    setCustom("");
+                  }
+                }}
+              >
+                <label>
+                  Minutos
+                  <input
+                    type="number"
+                    min="1"
+                    max="240"
+                    required
+                    step="1"
+                    inputMode="numeric"
+                    value={custom}
+                    disabled={active || busy || Boolean(workspaceError)}
+                    onChange={(e) => setCustom(e.target.value)}
+                  />
+                </label>
                 <button
-                  key={value}
-                  disabled={active || busy || Boolean(workspaceError)}
-                  aria-pressed={minutes === value}
-                  className={minutes === value ? "active" : ""}
-                  onClick={() => setMinutes(value)}
+                  className="secondary-button"
+                  type="submit"
+                  disabled={
+                    active ||
+                    busy ||
+                    Boolean(workspaceError) ||
+                    !validFocusMinutes(Number(custom))
+                  }
                 >
-                  {value} min
+                  Aplicar
                 </button>
-              ))}
+              </form>
+            </details>
           </div>
-          </div>
-          <div className="concentration-lens"><div className="concentration-lens__axis" aria-hidden="true"/><div className="focus-clock">
-            <div
-              className="focus-clock__ring orbit-focus-ring"
-            >
-              <OrbitFocusDial progress={progress} running={running}/>
-              <div className="orbit-focus-reading">
-                <span>{formatted}</span>
-                <small>
-                  {running ? "Em foco" : active ? "Pausado" : "Pronto"}
-                </small>
+          <div className="concentration-lens">
+            <div className="concentration-lens__axis" aria-hidden="true" />
+            <div className="focus-clock">
+              <div className="focus-clock__ring orbit-focus-ring">
+                <OrbitFocusDial progress={progress} running={running} />
+                <div className="orbit-focus-reading">
+                  <span>{formatted}</span>
+                  <small>
+                    {running ? "Em foco" : active ? "Pausado" : "Pronto"}
+                  </small>
+                </div>
               </div>
             </div>
           </div>
-          </div>
-          <div className="orbit-focus-actions"><label className="eyebrow" htmlFor="orbit-focus-mission">Missão vinculada</label><select
-            id="orbit-focus-mission"
-            aria-label="Missão vinculada"
-            className="focus-mission-select"
-            value={missionId}
-            onChange={(e) => setMissionId(e.target.value)}
-            disabled={active || busy || Boolean(workspaceError)}
-          >
-            <option value="">Sessão sem missão vinculada</option>
-            {workspace.missions
-              .filter(
-                (m) =>
-                  !["Inbox", "Feita", "Cancelada"].includes(m.status) ||
-                  m.id === missionId,
-              )
-              .map((mission) => (
-                <option key={mission.id} value={mission.id}>
-                  {mission.title}
-                </option>
-              ))}
-          </select>
-          {error && (
-            <p className="orbital-action-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="focus-controls">
-            <button
-              className="icon-button focus-control"
-              onClick={reset}
-              disabled={running || busy}
-              aria-label="Reiniciar"
+          <div className="orbit-focus-actions">
+            <label className="eyebrow" htmlFor="orbit-focus-mission">
+              Missão vinculada
+            </label>
+            <select
+              id="orbit-focus-mission"
+              aria-label="Missão vinculada"
+              className="focus-mission-select"
+              value={missionId}
+              onChange={(e) => setMissionId(e.target.value)}
+              disabled={active || busy || Boolean(workspaceError)}
             >
-              <RotateCcw size={18} />
-            </button>
-            <button
-              className="primary-button focus-main"
-              disabled={busy || (!active && Boolean(workspaceError))}
-              onClick={running ? pause : start}
-            >
-              {running ? (
-                <>
-                  <Pause size={18} /> Pausar
-                </>
-              ) : (
-                <>
-                  <Play size={18} /> {active ? "Continuar" : "Começar"}
-                </>
-              )}
-            </button>
-            <button
-              className="icon-button focus-control"
-              onClick={() => void finish()}
-              disabled={!active || busy}
-              aria-label="Encerrar sessão"
-            >
-              <CircleStop size={18} />
-            </button>
-          </div>
+              <option value="">Sessão sem missão vinculada</option>
+              {workspace.missions
+                .filter(
+                  (m) =>
+                    !["Inbox", "Feita", "Cancelada"].includes(m.status) ||
+                    m.id === missionId,
+                )
+                .map((mission) => (
+                  <option key={mission.id} value={mission.id}>
+                    {mission.title}
+                  </option>
+                ))}
+            </select>
+            {error && (
+              <p className="orbital-action-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="focus-controls">
+              <button
+                className="icon-button focus-control"
+                onClick={reset}
+                disabled={running || busy}
+                aria-label="Reiniciar"
+              >
+                <RotateCcw size={18} />
+              </button>
+              <button
+                className="primary-button focus-main"
+                disabled={busy || (!active && Boolean(workspaceError))}
+                onClick={running ? pause : start}
+              >
+                {running ? (
+                  <>
+                    <Pause size={18} /> Pausar
+                  </>
+                ) : (
+                  <>
+                    <Play size={18} /> {active ? "Continuar" : "Começar"}
+                  </>
+                )}
+              </button>
+              <button
+                className="icon-button focus-control"
+                onClick={() => void finish()}
+                disabled={!active || busy}
+                aria-label="Encerrar sessão"
+              >
+                <CircleStop size={18} />
+              </button>
+            </div>
           </div>
         </SurfaceCard>
-        <OrbitFocusHistory sessions={workspace.focusSessions}/>
+        <OrbitFocusHistory sessions={workspace.focusSessions} />
         <div className="focus-side">
           {linkedMission && (
             <SurfaceCard
