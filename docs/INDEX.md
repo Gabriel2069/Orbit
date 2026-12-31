@@ -1,4 +1,4 @@
-# NexOS — documentos e fontes de decisão
+# Orbit · Documentos e fontes de decisão
 
 | Documento                                                        | Autoridade e uso                                                                                                                    |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,6 +12,10 @@
 | [nexos-integrations-v1.md](nexos-integrations-v1.md)             | Contrato planejado de integrações e preferências pessoais. Não prova conexão ativa.                                                 |
 | [EXTERNAL_INTEGRATIONS_SETUP.md](EXTERNAL_INTEGRATIONS_SETUP.md) | Procedimento de configuração, sem status de entrega próprio.                                                                        |
 | [archive/ROADMAP_2026-10-11.md](archive/ROADMAP_2026-10-11.md)   | Snapshot histórico das intenções e declarações anteriores, sem certificação de implementação.                                       |
+
+## Coordenação com o Átrio
+
+A [integração com o Muse](MUSE_E_ATRIO.md) registra a organização do trabalho. A [entrada para o Claude Code](../CLAUDE.md) segue as [regras do repositório](../AGENTS.md). O identificador histórico do projeto é `nexos`.
 
 ## Resolver divergências
 

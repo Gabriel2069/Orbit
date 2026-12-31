@@ -1,3 +1,4 @@
+import { createWorkspaceSync } from "../lib/workspace-sync";
 import { dateKey } from "../lib/dates";
 import type { PropsWithChildren } from "react";
 import {
@@ -6,7 +7,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
@@ -194,23 +194,19 @@ const demoWorkspace: NexusWorkspace = {
   calendarCommitments: [],
 };
 
+const emptyWorkspace: NexusWorkspace = {
+  ...demoWorkspace,
+  missions: [],
+  projects: [],
+};
+
 const NexusContext = createContext<NexusContextValue | null>(null);
 
 export function NexusProvider({ children }: PropsWithChildren) {
   const [userId, setUserId] = useState<string | null>(null);
-  const emptyWorkspace: NexusWorkspace = {
-    ...demoWorkspace,
-    missions: [],
-    projects: [],
-  };
   const [workspace, setWorkspace] = useState<NexusWorkspace>(() =>
     isDemoMode ? demoWorkspace : emptyWorkspace,
   );
-  const bootPromise = useRef<Promise<void> | null>(null);
-  const journeyPromise = useRef<Promise<unknown> | null>(null);
-  const refreshVersion = useRef(0);
-  const initialized = useRef<string | null>(null);
-  const journeyDay = useRef<string | null>(null);
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const id = window.setInterval(() => setClock(new Date()), 60_000);
@@ -219,56 +215,57 @@ export function NexusProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(null);
 
+  const sync = useMemo(
+    () =>
+      createWorkspaceSync(
+        {
+          currentUser: getCurrentUser,
+          today: dateKey,
+          bootstrap: bootstrapNexus,
+          ensureDay: ensureTodayJourney,
+          load: loadWorkspace,
+        },
+        {
+          reset(id) {
+            setWorkspace(emptyWorkspace);
+            setUserId(id);
+            setError(null);
+            setLoading(id !== null);
+          },
+          ready(next) {
+            setWorkspace(next);
+            setError(null);
+          },
+          failed(err) {
+            setError(
+              err instanceof Error ? err.message : "Falha ao carregar o Orbit",
+            );
+          },
+          settled() {
+            setLoading(false);
+          },
+        },
+      ),
+    [],
+  );
   const refresh = useCallback(async () => {
     if (!isSupabaseConfigured) {
       setWorkspace(isDemoMode ? demoWorkspace : emptyWorkspace);
       setLoading(false);
       return;
     }
-    const version = ++refreshVersion.current;
-    try {
-      const user = await getCurrentUser();
-      if (!user) {
-        setUserId(null);
-        setWorkspace(emptyWorkspace);
-        initialized.current = null;
-        journeyDay.current = null;
-        return;
-      }
-      setUserId(user.id);
-      if (initialized.current !== user.id) {
-        bootPromise.current ??= bootstrapNexus().finally(() => {
-          bootPromise.current = null;
-        });
-        await bootPromise.current;
-        initialized.current = user.id;
-      }
-      const day = dateKey();
-      if (journeyDay.current !== day) {
-        journeyPromise.current ??= ensureTodayJourney(user.id).finally(() => {
-          journeyPromise.current = null;
-        });
-        await journeyPromise.current;
-        journeyDay.current = day;
-      }
-      const next = await loadWorkspace(user.id);
-      if (version === refreshVersion.current) {
-        setWorkspace(next);
-        setError(null);
-      }
-    } catch (err) {
-      if (version === refreshVersion.current)
-        setError(
-          err instanceof Error ? err.message : "Falha ao carregar o NexOS",
-        );
-    } finally {
-      if (version === refreshVersion.current) setLoading(false);
-    }
-  }, []);
+    await sync.refresh();
+  }, [sync]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    sync.start();
+    return sync.stop;
+  }, [sync]);
+
+  const civilDay = dateKey(clock);
+  useEffect(() => {
+    if (isSupabaseConfigured) void refresh();
+  }, [refresh, civilDay]);
 
   const adaptive = useMemo(() => {
     const now = clock;

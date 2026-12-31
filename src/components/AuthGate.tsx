@@ -1,7 +1,7 @@
 import { CosmicTexture, StellarSpark } from "./CosmicEnvironment";
 import { KeyRound, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import type { FormEvent, PropsWithChildren } from "react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { AppearanceControls } from "./AppearanceControls";
 import { CosmicEnvironment, CosmicLens } from "./CosmicEnvironment";
@@ -48,6 +48,7 @@ export function AuthGate({ children }: AuthGateProps) {
     }
     let alive = true;
     let settled = false;
+    let profileTimer: number | undefined;
 
     const finishBoot = (nextUser: User | null) => {
       if (!alive || settled) return;
@@ -95,10 +96,11 @@ export function AuthGate({ children }: AuthGateProps) {
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!alive) return;
+        window.clearTimeout(profileTimer);
         setUser(session?.user ?? null);
         if (session?.user) {
           setBootStage("session");
-          window.setTimeout(() => {
+          profileTimer = window.setTimeout(() => {
             if (alive)
               void ensureProfile(session.user).catch((profileError) =>
                 console.error("Could not ensure Orbit profile", profileError),
@@ -116,6 +118,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
     return () => {
       alive = false;
+      window.clearTimeout(profileTimer);
       window.clearTimeout(timeout);
       listener.subscription.unsubscribe();
     };
@@ -280,7 +283,7 @@ export function AuthGate({ children }: AuthGateProps) {
   if (user || isDemoMode)
     return (
       <>
-        {children}
+        <Fragment key={user?.id ?? "demo"}>{children}</Fragment>
         {boot}
       </>
     );

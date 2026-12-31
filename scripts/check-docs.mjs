@@ -13,6 +13,7 @@ const docs = [
   "README.md",
   "DESIGN.md",
   "AGENTS.md",
+  "CLAUDE.md",
   ...walk("docs").filter((file) => file.endsWith(".md")),
 ];
 for (const file of docs.filter((file) => !file.includes("/archive/"))) {
@@ -25,7 +26,9 @@ for (const file of docs.filter((file) => !file.includes("/archive/"))) {
   }
 }
 const map = fs.readFileSync("docs/PRODUCTION_MAP.md", "utf8");
-const ids = [...map.matchAll(/^\|\s+([A-Z]\d\d)\s+\|/gm)].map(
+// Recent milestones use standalone headings. Combined headings like O01/O02
+// introduce tables and do not independently declare their IDs.
+const ids = [...map.matchAll(/^(?:\|\s+|## )([A-Z]\d\d)\s+(?:\||· )/gm)].map(
   (match) => match[1],
 );
 if (ids.length !== new Set(ids).size) errors.push("Duplicate production ID");
