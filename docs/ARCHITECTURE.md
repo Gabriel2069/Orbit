@@ -29,6 +29,8 @@ Entidades deixam de ser “páginas” e passam a ter semântica própria: perfi
 
 `src/context/NexusContext.tsx` oferece um contrato de ações para a interface. `src/lib/nexus-api.ts` concentra grande parte do acesso ao Supabase. Há exceções atuais: Calendário e Finanças ainda consultam diretamente o cliente. Migrar essas exceções e reduzir leituras amplas pertence a B01, em `PRODUCTION_MAP.md`.
 
+A troca de conta remonta a árvore do aplicativo em `AuthGate`. A renovação de sessão da mesma conta preserva a árvore. O [coordenador de atualização](../src/lib/workspace-sync.ts) descarta respostas superadas após cada espera. A preparação é compartilhada por conta e a jornada por dia civil de São Paulo. Falhas permitem nova tentativa. A troca de dia dispara uma leitura no próximo ciclo do relógio em sessão conectada.
+
 ### Ledger
 
 `activity_events` registra acontecimentos relevantes. Ele permite construir analytics, histórico e conquistas sem depender de campos manuais espalhados.
