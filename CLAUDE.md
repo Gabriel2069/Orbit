@@ -16,3 +16,7 @@ Leia `AGENTS.md` primeiro. Ele é a fonte das regras deste repositório e vale i
 
 ## Contexto
 O Orbit é o Córpus NexOS no Átrio: sistema operacional pessoal web para rotina, execução, foco, projetos, conhecimento e progressão gamificada. Documentação viva em `docs/INDEX.md` e `docs/PRODUCTION_MAP.md`.
+
+## Retomada
+
+Leia a [passagem pelo GitHub](docs/MUSE_E_ATRIO.md). Use `npm run passagem -- NUMERO` no checkout confiável e confira revisão, ordem e trabalho local antes de assumir a branch. Preencha a ficha de PR com o próximo passo explícito para o Muse ou Codex.

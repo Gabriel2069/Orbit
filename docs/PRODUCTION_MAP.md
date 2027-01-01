@@ -125,3 +125,9 @@ Aceite técnico com `npm run check`, inspeção das 21 rotas em celular e deskto
 Ordem ATR-20261231-PROF-01, recorte Orbit. A [PR #57](https://github.com/Gabriel2069/Orbit/pull/57) integrou os [papéis do Muse e do Átrio](MUSE_E_ATRIO.md) em `d4820d2`. O índice e a verificação documental incluem a entrada do Claude Code. A coordenação é documental, sem cópia automática entre sistemas.
 
 Aprimoramento de código solicitado pelo titular na mesma sessão. Dependências F01 e O27. A sessão pertence a AuthGate e o carregamento a NexusContext e workspace-sync. Aceite por testes de concorrência, troca de conta, saída, erro, retomada e virada de dia, além de build e abertura em desktop e celular. Sem alteração de esquema, permissões ou provedores. Detalhes na [arquitetura](ARCHITECTURE.md).
+
+## O29 · Passagem entre executores no GitHub
+
+Ordem ORB-20270101-GIT-01 · Base `a4798bd` · Depende de O28 e F01. A [operação](MUSE_E_ATRIO.md) usa a ficha de PR, o resumo do CI e `scripts/orbit-handoff.mjs`. O executor lê a revisão atual e registra o próximo passo. O Muse conserva o Crivo e o titular decide o merge.
+
+Aceite pela leitura de uma PR histórica e de uma PR com a nova ficha, testes de mudança simultânea, isolamento por número e revisão, campos faltantes e verificações incompletas. Separar evidência do GitHub da execução do gatilho e da gravação na Mesa. Sem custo adicional, serviço de IA externo ou permissão de escrita no fluxo do GitHub.
